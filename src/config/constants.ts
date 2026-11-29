@@ -1,5 +1,5 @@
 export const APP_CONFIG = {
-  name: "My Hidya",
+  name: "My-Hayaa",
   fullName: "Mutabaah Yaumiyyah Pesantren Hidayatullah Yogyakarta",
   pesantrenName: "Pesantren Hidayatullah Yogyakarta",
   shortName: "Hidayatullah",
