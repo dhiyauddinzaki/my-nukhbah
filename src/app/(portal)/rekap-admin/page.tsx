@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BarChart3, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, House, Sparkles, Users } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Heart, House, Sparkles, Users } from "lucide-react";
 import { BarReport, PieReport } from "@/features/reports/report-charts";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { semesterLabel } from "@/features/academic/period";
 import { canAccess } from "@/features/auth/permissions";
@@ -144,76 +146,80 @@ export default async function RekapAdminPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
         <MosqueHeaderScene />
         <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Rekap terpadu</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Rekap & Grafik</h1>
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-100"><CalendarDays className="size-4" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada periode"}</p>
       </section>
 
-      <form action="/rekap-admin" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-end">
-        <label className="grid flex-1 gap-1 text-sm font-semibold">Tahun & semester
-          <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3">
-            {periods.map((item) => (
-              <option key={item.id} value={item.id}>{item.academicYear.name} · {semesterLabel[item.name]}{item.closedAt ? " · Arsip" : ""}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">Tampilkan</button>
-      </form>
+      <FloatingSummary
+        title="Ringkasan periode"
+        description={period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada periode akademik"}
+        icon={ClipboardCheck}
+        tone="teal"
+        items={[
+          { label: "Santri aktif", value: enrollments.length, note: "Terdaftar di periode ini", icon: Users, tone: "teal" },
+          { label: "Submisi asrama", value: submissionCount, note: "Jurnal harian tersimpan", icon: ClipboardCheck, tone: "sky" },
+          { label: "Entri Tahfizh", value: tahfidzEntries.length, note: "Catatan halaqah reguler", icon: BookOpen, tone: "amber" },
+          { label: "Poin pelanggaran", value: violationPoints, note: "Akumulasi periode terpilih", icon: GraduationCap, tone: "rose" },
+        ]}
+      />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: "Santri aktif", value: enrollments.length, icon: Users, tone: "bg-teal-50 text-teal-800 dark:bg-teal-950/30 dark:text-teal-200" },
-          { label: "Submisi asrama", value: submissionCount, icon: ClipboardCheck, tone: "bg-sky-50 text-sky-800 dark:bg-sky-950/30 dark:text-sky-200" },
-          { label: "Entri Tahfidz", value: tahfidzEntries.length, icon: BookOpen, tone: "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200" },
-          { label: "Poin pelanggaran", value: violationPoints, icon: GraduationCap, tone: "bg-rose-50 text-rose-800 dark:bg-rose-950/30 dark:text-rose-200" },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <article key={label} className={`${card} flex items-start gap-3`}>
-            <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden /></span>
-            <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value}</p></div>
-          </article>
-        ))}
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode rekap" description="Pilih tahun ajaran dan semester untuk meninjau data." />
+        <form action="/rekap-admin" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+          <label className="grid flex-1 gap-1 text-sm font-semibold">Tahun & semester
+            <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3">
+              {periods.map((item) => (
+                <option key={item.id} value={item.id}>{item.academicYear.name} · {semesterLabel[item.name]}{item.closedAt ? " · Arsip" : ""}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">Tampilkan</button>
+        </form>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
         <article className={card}>
-          <header className="mb-3 flex items-center gap-3"><House className="size-5 text-teal-700" /><div><h2 className="font-bold">Kehadiran asrama</h2><p className="text-xs text-muted-foreground">Komposisi seluruh catatan harian</p></div></header>
+          <SectionHeading icon={House} tone="teal" title="Kehadiran asrama" description="Komposisi seluruh catatan harian." />
           <PieReport data={presenceData} />
         </article>
         <article className={card}>
-          <header className="mb-3 flex items-center gap-3"><BarChart3 className="size-5 text-teal-700" /><div><h2 className="font-bold">Kehadiran per kamar</h2><p className="text-xs text-muted-foreground">Persentase status Hadir</p></div></header>
+          <SectionHeading icon={BarChart3} tone="sky" title="Kehadiran per kamar" description="Persentase status Hadir." />
           <BarReport data={roomReport} label="Persen hadir" />
         </article>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
         <article className={card}>
-          <header className="mb-3 flex items-center gap-3"><BookOpen className="size-5 text-amber-700" /><div><h2 className="font-bold">Entri Tahfidz per halaqah</h2><p className="text-xs text-muted-foreground">Jumlah entri jurnal reguler</p></div></header>
+          <SectionHeading icon={BookOpen} tone="amber" title="Entri Tahfizh per halaqah" description="Jumlah entri jurnal reguler." />
           <BarReport data={tahfidzReport} label="Entri" />
         </article>
         <article className={card}>
-          <header className="mb-3 flex items-center gap-3"><Sparkles className="size-5 text-sky-700" /><div><h2 className="font-bold">Aktivitas Murabbi & Muhaffizh</h2><p className="text-xs text-muted-foreground">Submisi asrama, Tahfidz, dan Ekstra</p></div></header>
+          <SectionHeading icon={Sparkles} tone="violet" title="Aktivitas Murabbi & Muhaffizh" description="Submisi asrama, Tahfizh, dan Ekstra." />
           <BarReport data={weeklySubmissions} label="Submisi" />
         </article>
       </section>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Halaman Intensif", value: intensivePages },
-          { label: "Entri UMMI", value: ummiEntries.length },
-          { label: "Rata-rata Adab", value: `${averageAdab}%` },
-          { label: "Jumlah kamar", value: rooms.length },
+          { label: "Halaman Intensif", value: intensivePages, icon: BookOpen, tone: "text-amber-700 dark:text-amber-300" },
+          { label: "Entri UMMI", value: ummiEntries.length, icon: Sparkles, tone: "text-sky-700 dark:text-sky-300" },
+          { label: "Rata-rata Adab", value: `${averageAdab}%`, icon: Heart, tone: "text-rose-700 dark:text-rose-300" },
+          { label: "Jumlah kamar", value: rooms.length, icon: House, tone: "text-teal-700 dark:text-teal-300" },
         ].map((item) => (
-          <article key={item.label} className={card}><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-2 text-2xl font-bold">{item.value}</p></article>
+          <article key={item.label} className={card}>
+            <div className="flex items-center gap-2"><item.icon className={`size-4 ${item.tone}`} aria-hidden /><p className="text-xs text-muted-foreground">{item.label}</p></div>
+            <p className="mt-2 text-2xl font-bold">{item.value}</p>
+          </article>
         ))}
       </section>
 
       <section className={card}>
-        <header className="mb-4 flex items-center justify-between gap-3">
-          <div><h2 className="font-bold">Ringkasan per santri</h2><p className="text-xs text-muted-foreground">30 santri teratas berdasarkan kehadiran dan jumlah Tahfidz</p></div>
+        <SectionHeading icon={Users} tone="teal" title="Ringkasan per santri" description="30 santri teratas berdasarkan kehadiran dan jumlah Tahfizh.">
           <Link href="/portfolio" className="text-sm font-bold text-teal-700 dark:text-teal-300">Portfolio</Link>
-        </header>
+        </SectionHeading>
         <div className="-mx-5 overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="border-y border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">

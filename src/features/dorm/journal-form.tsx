@@ -56,6 +56,7 @@ function PhotoField({ label, saved }: { label: string; saved: boolean }) {
           capture="environment"
           className="block min-h-11 w-full text-sm text-muted-foreground file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:font-semibold"
         />
+        <span className="text-xs font-normal text-muted-foreground">Maksimal 15 MB</span>
       </label>
       {saved && (
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:pb-2">

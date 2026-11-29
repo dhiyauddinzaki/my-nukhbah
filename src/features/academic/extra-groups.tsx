@@ -1,3 +1,5 @@
+import { BookOpen, Sparkles } from "lucide-react";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Field, Hidden, Select, card } from "./master-fields";
 import { MasterForm } from "./master-form";
 
@@ -92,12 +94,16 @@ export function ExtraGroupPanel({ semesterId, program, groups, staff, students, 
   editable: boolean;
 }) {
   const info = programInfo[program];
+  const Icon = program === "TAHFIZH_INTENSIF" ? Sparkles : BookOpen;
+  const tone = program === "TAHFIZH_INTENSIF" ? "amber" : "sky";
   return (
     <section className={`${card} border-l-4 ${info.color}`}>
-      <header>
-        <h2 className="text-lg font-bold">{info.title} <span className="text-sm font-normal text-muted-foreground">({groups.length}/{info.max})</span></h2>
-        <p className="mt-1 text-xs text-muted-foreground">Disiapkan {info.min}–{info.max} halaqah, masing-masing dengan Muhaffizh berbeda.</p>
-      </header>
+      <SectionHeading
+        icon={Icon}
+        tone={tone}
+        title={`${info.title} (${groups.length}/${info.max})`}
+        description={`Disiapkan ${info.min}–${info.max} halaqah, masing-masing dengan Muhaffizh berbeda.`}
+      />
       {editable && groups.length < info.max && (
         <details>
           <summary className="cursor-pointer rounded-xl border border-dashed border-border px-3 py-2 text-sm font-semibold">Tambah halaqah</summary>

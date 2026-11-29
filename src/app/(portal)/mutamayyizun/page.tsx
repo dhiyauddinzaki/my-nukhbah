@@ -16,6 +16,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { canAccess } from "@/features/auth/permissions";
 import { requireProfile } from "@/features/auth/session";
@@ -37,7 +39,7 @@ type Leaderboard = {
   title: string;
   subtitle: string;
   icon: LucideIcon;
-  tone: string;
+  tone: "amber" | "emerald" | "rose" | "sky" | "teal" | "violet";
   entries: Candidate[];
   direction?: "asc" | "desc";
 };
@@ -74,16 +76,14 @@ function LeaderboardCard({ board }: { board: Leaderboard }) {
 
   return (
     <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <header className="flex items-start gap-3 border-b border-border p-4 sm:p-5">
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${board.tone}`}>
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-bold">{board.title}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{board.subtitle}</p>
-        </div>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">{winnerCount} santri</span>
-      </header>
+      <SectionHeading
+        icon={Icon}
+        tone={board.tone}
+        title={board.title}
+        description={board.subtitle}
+      >
+        <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground dark:bg-black/15">{winnerCount} santri</span>
+      </SectionHeading>
       {leaders.length === 0 ? (
         <p className="p-5 text-sm text-muted-foreground">Belum ada catatan terkirim untuk kategori ini.</p>
       ) : (
@@ -366,42 +366,42 @@ export default async function MutamayyizunPage({ searchParams }: {
       title: "Kehadiran",
       subtitle: "Persentase Hadir dari catatan kehadiran yang sudah dikirim.",
       icon: House,
-      tone: "bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-200",
+      tone: "sky",
       entries: attendanceBoard,
     },
     {
       title: "Adab · Huquq Sittah",
       subtitle: "Rata-rata enam hak; hanya penilaian pekanan yang sudah dikirim.",
       icon: Star,
-      tone: "bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200",
+      tone: "violet",
       entries: adabBoard,
     },
     {
       title: "Tahfizh Reguler",
       subtitle: "Rata-rata kelancaran Ziyadah/Murajaah yang sudah dinilai (A=4 hingga D=1).",
       icon: BookOpenCheck,
-      tone: "bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-200",
+      tone: "teal",
       entries: tahfidzBoard,
     },
     {
       title: "Tahfizh Intensif",
       subtitle: "Jumlah halaman Ziyadah; pekan Murajaah tidak dihitung.",
       icon: Medal,
-      tone: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200",
+      tone: "amber",
       entries: intensiveBoard,
     },
     {
       title: "Prestasi & Reward",
       subtitle: "Jumlah catatan apresiasi yang tercatat pada rekap pekanan.",
       icon: Sparkles,
-      tone: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950/50 dark:text-fuchsia-200",
+      tone: "rose",
       entries: achievementBoard,
     },
     {
       title: "Kedisiplinan",
       subtitle: "Rata-rata poin pelanggaran per pekan yang sudah diperiksa; lebih rendah lebih baik.",
       icon: ShieldCheck,
-      tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200",
+      tone: "emerald",
       entries: disciplineBoard,
       direction: "asc",
     },
@@ -409,7 +409,7 @@ export default async function MutamayyizunPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
         <MosqueHeaderScene />
         <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">
           <Trophy className="size-4" aria-hidden />{APP_CONFIG.name} · apresiasi santri
@@ -421,31 +421,79 @@ export default async function MutamayyizunPage({ searchParams }: {
         </p>
       </section>
 
-      <form action="/mutamayyizun" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end">
-        <label className="grid flex-1 gap-1 text-sm font-semibold">
-          Tahun & semester
-          <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={periods.length === 0}>
-            {periods.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.academicYear.name} · {semesterLabel[item.name]}{item.closedAt ? " · Arsip" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-semibold">
-          Bulan penilaian
-          <input
-            type="month"
-            name="month"
-            min={startMonth || undefined}
-            max={endMonth || undefined}
-            defaultValue={selectedMonth}
-            className="min-h-11 rounded-xl border border-border bg-background px-3"
-            disabled={!period}
-          />
-        </label>
-        <Button type="submit" disabled={!period}>Tampilkan</Button>
-      </form>
+      {period && (
+        <FloatingSummary
+          title="Ringkasan apresiasi"
+          description={monthLabel}
+          icon={Trophy}
+          tone="amber"
+          columns={3}
+          items={[
+            {
+              label: "Catatan prestasi",
+              value: totalAchievementRecords,
+              note: "Apresiasi yang tercatat bulan ini",
+              icon: Award,
+              tone: "violet",
+              progress: {
+                value: totalAchievementRecords + totalViolationRecords
+                  ? totalAchievementRecords / (totalAchievementRecords + totalViolationRecords) * 100
+                  : 0,
+                label: "Komposisi catatan prestasi dan pelanggaran",
+              },
+            },
+            {
+              label: "Catatan pelanggaran",
+              value: totalViolationRecords,
+              note: "Kejadian yang sudah diperiksa",
+              icon: CheckCircle2,
+              tone: "rose",
+              progress: {
+                value: totalAchievementRecords + totalViolationRecords
+                  ? totalViolationRecords / (totalAchievementRecords + totalViolationRecords) * 100
+                  : 0,
+                label: "Komposisi catatan prestasi dan pelanggaran",
+              },
+            },
+            {
+              label: "Poin pelanggaran",
+              value: totalViolationPoints,
+              note: "Akumulasi kategori kedisiplinan",
+              icon: ShieldCheck,
+              tone: "amber",
+            },
+          ]}
+        />
+      )}
+
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode peringkat" description="Pilih semester dan bulan penilaian." />
+        <form action="/mutamayyizun" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+          <label className="grid flex-1 gap-1 text-sm font-semibold">
+            Tahun & semester
+            <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={periods.length === 0}>
+              {periods.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.academicYear.name} · {semesterLabel[item.name]}{item.closedAt ? " · Arsip" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Bulan penilaian
+            <input
+              type="month"
+              name="month"
+              min={startMonth || undefined}
+              max={endMonth || undefined}
+              defaultValue={selectedMonth}
+              className="min-h-11 rounded-xl border border-border bg-background px-3"
+              disabled={!period}
+            />
+          </label>
+          <Button type="submit" disabled={!period}>Tampilkan</Button>
+        </form>
+      </section>
 
       {!period ? (
         <section className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
@@ -455,19 +503,6 @@ export default async function MutamayyizunPage({ searchParams }: {
         </section>
       ) : (
         <>
-          <section className="grid gap-3 sm:grid-cols-3">
-            {[
-              { label: "Catatan prestasi", value: totalAchievementRecords, icon: Award, tone: "bg-fuchsia-50 text-fuchsia-800 dark:bg-fuchsia-950/30 dark:text-fuchsia-200" },
-              { label: "Catatan pelanggaran", value: totalViolationRecords, icon: CheckCircle2, tone: "bg-rose-50 text-rose-800 dark:bg-rose-950/30 dark:text-rose-200" },
-              { label: "Poin pelanggaran", value: totalViolationPoints, icon: ShieldCheck, tone: "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200" },
-            ].map(({ label, value, icon: Icon, tone }) => (
-              <article key={label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden /></span>
-                <div><p className="text-xs text-muted-foreground">{label} · {monthLabel}</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{value}</p></div>
-              </article>
-            ))}
-          </section>
-
           <aside className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100 sm:flex-row sm:items-center">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/70"><Trophy className="size-5" aria-hidden /></span>
             <p className="flex-1 text-sm leading-relaxed">

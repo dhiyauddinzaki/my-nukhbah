@@ -1,7 +1,7 @@
 export const APP_CONFIG = {
   name: "My Hidya",
-  fullName: "Mutabaah Yaumiyyah Pesantren Hidayatullah Jogja",
-  pesantrenName: "Pesantren Hidayatullah Jogja",
+  fullName: "Mutabaah Yaumiyyah Pesantren Hidayatullah Yogyakarta",
+  pesantrenName: "Pesantren Hidayatullah Yogyakarta",
   shortName: "Hidayatullah",
   defaultZiyadahTarget: 5,
   defaultMurajaahTarget: 1,
@@ -13,4 +13,5 @@ export const APP_CONFIG = {
   supportWhatsApp: "628xxxxxxxxxx",
   primaryColor: "#0f766e",
   timeZone: "Asia/Jakarta",
+  maxImageUploadBytes: 15 * 1024 * 1024,
 } as const;

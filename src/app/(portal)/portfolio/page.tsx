@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarCheck2,
   ChartNoAxesColumnIncreasing,
+  Filter,
   Heart,
   RotateCcw,
   Sparkles,
@@ -14,6 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { adabCriteria } from "@/features/dorm/constants";
 import { requireProfile } from "@/features/auth/session";
@@ -52,21 +55,14 @@ function Meter({ label, value, color = "bg-teal-600" }: { label: string; value: 
   );
 }
 
-function SectionTitle({ icon: Icon, title, caption }: {
+function SectionTitle({ icon: Icon, title, caption, tone = "teal" }: {
   icon: LucideIcon;
   title: string;
   caption: string;
+  tone?: "amber" | "emerald" | "indigo" | "rose" | "sky" | "teal" | "violet";
 }) {
   return (
-    <div className="flex items-start gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <div>
-        <h3 className="font-bold">{title}</h3>
-        <p className="text-xs text-muted-foreground">{caption}</p>
-      </div>
-    </div>
+    <SectionHeading as="h3" icon={Icon} title={title} description={caption} tone={tone} />
   );
 }
 
@@ -310,6 +306,10 @@ export default async function PortfolioPage({ searchParams }: {
     signatureUrl: signerUrls[index],
   }));
   const averageAdab = adabPercentages.filter((item) => item.count > 0);
+  const portfolioAdabAverage = averageAdab.length
+    ? Math.round(averageAdab.reduce((sum, item) => sum + item.value, 0) / averageAdab.length)
+    : 0;
+  const portfolioTahfidzProgress = extraAssignment?.program === "TAHFIZH_INTENSIF" ? intensiveProgress : ziyadahPercent;
   const conclusionCandidates = [
     ...(presenceTotal ? [{ label: "Kehadiran", value: presencePercent("H") }] : []),
     ...(ziyadahEntries.length || intensiveEntries.length
@@ -392,7 +392,7 @@ export default async function PortfolioPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-slate-800 p-6 text-white shadow-lg sm:p-8">
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-slate-800 p-6 pb-16 text-white shadow-lg sm:p-8 sm:pb-20">
         <div className="pointer-events-none absolute -right-10 -top-20 size-64 rounded-full border-[28px] border-white/5" aria-hidden />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div>
@@ -408,7 +408,50 @@ export default async function PortfolioPage({ searchParams }: {
         </div>
       </header>
 
+      {selectedStudent && (
+        <FloatingSummary
+          title="Ringkasan perkembangan"
+          description={`${selectedStudent.fullName} · ${monthLabel}`}
+          icon={ChartNoAxesColumnIncreasing}
+          tone="teal"
+          items={[
+            {
+              label: "Kehadiran",
+              value: `${presencePercent("H")}%`,
+              note: `${presenceTotal} catatan pada periode ini`,
+              icon: CalendarCheck2,
+              tone: "emerald",
+              progress: { value: presencePercent("H"), label: "Persentase hadir" },
+            },
+            {
+              label: extraAssignment?.program === "TAHFIZH_INTENSIF" ? "Tahfizh Intensif" : "Tahfizh",
+              value: `${portfolioTahfidzProgress}%`,
+              note: extraAssignment?.program === "TAHFIZH_INTENSIF" ? `${intensivePages} halaman ziyadah` : `${ziyadahPages} halaman ziyadah`,
+              icon: BookOpen,
+              tone: "indigo",
+              progress: { value: portfolioTahfidzProgress, label: "Capaian target hafalan" },
+            },
+            {
+              label: "Rata-rata adab",
+              value: `${portfolioAdabAverage}%`,
+              note: `${averageAdab.length} kategori dinilai`,
+              icon: Heart,
+              tone: "violet",
+              progress: { value: portfolioAdabAverage, label: "Rata-rata Huquq Sittah" },
+            },
+            {
+              label: "Poin pelanggaran",
+              value: totalPoints,
+              note: `${violations.length} catatan pelanggaran`,
+              icon: AlertTriangle,
+              tone: "rose",
+            },
+          ]}
+        />
+      )}
+
       <section className={card}>
+        <SectionHeading icon={Filter} tone="indigo" title="Pilih santri dan bulan" description="Atur periode portfolio yang ingin ditinjau." />
         {!period && <p className="text-sm text-muted-foreground">Belum ada semester aktif.</p>}
         {profile.role === "WALI_SANTRI" && period && enrollments.length === 0 && (
           <p className="text-sm text-muted-foreground">
@@ -498,6 +541,7 @@ export default async function PortfolioPage({ searchParams }: {
                 icon={CalendarCheck2}
                 title="Kehadiran"
                 caption={`Komposisi status bulan ini · Murabbi: ${murabbi?.displayName ?? "Belum ditentukan"}`}
+                tone="emerald"
               />
               {presenceTotal === 0 ? <p className="text-sm text-muted-foreground">Belum ada kehadiran yang dicatat bulan ini.</p> : (
                 <div className="space-y-3">
@@ -522,6 +566,7 @@ export default async function PortfolioPage({ searchParams }: {
                   icon={BookOpen}
                   title="Tahfizh Intensif Nukhbatul Huffazh"
                   caption={`${extraAssignment.group.name} · Muhaffizh: ${quranTeacher?.displayName ?? "Belum ditentukan"}`}
+                  tone="amber"
                 />
                 <div className="space-y-3">
                   <Meter label={`${intensivePages} halaman · target semester ${APP_CONFIG.intensiveSemesterTargetPages} halaman`} value={intensiveProgress} color="bg-amber-600" />
@@ -565,6 +610,7 @@ export default async function PortfolioPage({ searchParams }: {
                 icon={BookOpen}
                 title="Tahfizh"
                 caption={`${selectedEnrollment?.halaqah?.name ?? "Halaqah"} · Muhaffizh: ${quranTeacher?.displayName ?? "Belum ditentukan"}`}
+                tone="teal"
               />
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
@@ -610,6 +656,7 @@ export default async function PortfolioPage({ searchParams }: {
                 icon={Heart}
                 title="Penilaian Adab"
                 caption={`Rata-rata Huquq Sittah · Murabbi: ${adabTutors.join(", ") || murabbi?.displayName || "Belum ditentukan"}`}
+                tone="violet"
               />
               {weeklyReviews.every((review) => review.adabScores.length === 0)
                 ? <p className="text-sm text-muted-foreground">Belum ada penilaian adab bulan ini.</p>
@@ -623,7 +670,7 @@ export default async function PortfolioPage({ searchParams }: {
             </section>
 
             <section className="space-y-4 rounded-2xl border border-border p-4">
-              <SectionTitle icon={Award} title="Prestasi & Pelanggaran" caption="Catatan pembinaan bulan ini" />
+              <SectionTitle icon={Award} title="Prestasi & Pelanggaran" caption="Catatan pembinaan bulan ini" tone="rose" />
               <div className="rounded-xl border border-dashed border-border p-3">
                 <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-amber-500" aria-hidden />Prestasi</div>
                 {achievements.length === 0 ? (
@@ -659,20 +706,23 @@ export default async function PortfolioPage({ searchParams }: {
               </p>
             </section>
           </div>
-          <section className="grid gap-3 border-t border-border p-4 sm:grid-cols-2 sm:p-5">
-            {signers.map((signer) => (
-              <div key={`${signer.role}-${signer.name}`} className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
-                {signer.signatureUrl ? (
-                  <img src={signer.signatureUrl} alt={`Tanda tangan ${signer.name}`} className="h-12 w-20 object-contain" />
-                ) : (
-                  <span className="flex h-12 w-20 items-center justify-center rounded-lg border border-dashed border-border text-[10px] text-muted-foreground">Tanda tangan</span>
-                )}
-                <div>
-                  <p className="text-xs text-muted-foreground">{signer.role}</p>
-                  <p className="text-sm font-semibold">{signer.name}</p>
+          <section className="space-y-3 border-t border-border p-4 sm:p-5">
+            <SectionHeading icon={UserRound} tone="indigo" title="Pengesahan portfolio" description="Identitas penilai dan tanda tangan yang tersedia." />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {signers.map((signer) => (
+                <div key={`${signer.role}-${signer.name}`} className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
+                  {signer.signatureUrl ? (
+                    <img src={signer.signatureUrl} alt={`Tanda tangan ${signer.name}`} className="h-12 w-20 object-contain" />
+                  ) : (
+                    <span className="flex h-12 w-20 items-center justify-center rounded-lg border border-dashed border-border text-[10px] text-muted-foreground">Tanda tangan</span>
+                  )}
+                  <div>
+                    <p className="text-xs text-muted-foreground">{signer.role}</p>
+                    <p className="text-sm font-semibold">{signer.name}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
           <footer className="flex items-center gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
             <ChartNoAxesColumnIncreasing className="size-4" aria-hidden />
@@ -702,7 +752,7 @@ export default async function PortfolioPage({ searchParams }: {
           </section>
           <div className="grid gap-4 lg:grid-cols-2">
           <section className={card}>
-            <SectionTitle icon={Sparkles} title="Catatan perkembangan" caption="Narasi bulanan untuk portfolio santri" />
+            <SectionTitle icon={Sparkles} title="Catatan perkembangan" caption="Narasi bulanan untuk portfolio santri" tone="sky" />
             {narrative ? (
               <div className="space-y-3 text-sm">
                 <p>{narrative.openingNote || generatedOpening}</p>
@@ -721,7 +771,7 @@ export default async function PortfolioPage({ searchParams }: {
           </section>
           {profile.role !== "WALI_SANTRI" && period && (
             <section className={card}>
-              <SectionTitle icon={Heart} title="Sunting narasi" caption="Hanya Admin dan Murabbi dalam cakupan santri" />
+              <SectionTitle icon={Heart} title="Sunting narasi" caption="Hanya Admin dan Murabbi dalam cakupan santri" tone="indigo" />
               <NarrativeForm
                 studentId={selectedStudent.id}
                 month={requestedMonth}

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Award, BookOpenCheck, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, Share2, Sparkles } from "lucide-react";
+import { Activity, AlertTriangle, Award, BookOpen, BookOpenCheck, CalendarDays, Camera, ChartNoAxesColumnIncreasing, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, ListChecks, Share2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
@@ -545,49 +546,65 @@ export default async function AsramaPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
-        <MosqueHeaderScene />
-        <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
-        <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Rekap Asrama</h1>
-        <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">
-          <CalendarDays className="size-4 shrink-0" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
-        </p>
+      <div className="relative">
+        <section className="mosque-panel relative isolate overflow-hidden rounded-3xl px-6 pb-20 pt-6 text-white sm:px-10 sm:pb-24 sm:pt-10">
+          <MosqueHeaderScene />
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
+          <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Rekap Asrama</h1>
+          <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">
+            <CalendarDays className="size-4 shrink-0" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
+          </p>
+        </section>
+
+      <section className="relative z-10 mx-auto -mt-12 grid w-[calc(100%_-_2rem)] max-w-5xl items-center gap-4 rounded-2xl border-2 border-teal-200/80 bg-card/95 p-4 shadow-xl ring-1 ring-teal-900/10 backdrop-blur dark:border-teal-900/80 sm:-mt-14 sm:grid-cols-[auto_1fr_auto] sm:p-5">
+        <div role="img" aria-label={`Diagram lingkaran keterisian hari ini: ${dailyDone} dari ${dailyTotal} laporan, ${dailyProgress}%`} className="relative flex size-28 items-center justify-center rounded-full"
+          style={{ background: `conic-gradient(#0f766e ${dailyProgress * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
+          <div className="flex size-20 flex-col items-center justify-center rounded-full bg-card text-center">
+            <span className="text-2xl font-extrabold tabular-nums">{dailyProgress}%</span>
+            <span className="text-[10px] font-semibold text-muted-foreground">Terisi hari ini</span>
+          </div>
+        </div>
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[.14em] text-primary"><Activity className="size-4" aria-hidden />Keterisian hari ini</p>
+          <h2 className="mt-1 text-lg font-bold">Jurnal kegiatan asrama</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{dailyDone} dari {dailyTotal} laporan tersimpan · {rooms.length} kamar dalam cakupan.</p>
+          <ProgressBar value={dailyProgress} />
+        </div>
+        <div className="flex flex-wrap gap-2 sm:justify-end">
+          <Button asChild variant="outline" className="size-10 px-0"><Link href={linkForDate(shiftDate(selectedDate, -1))} aria-label="Hari sebelumnya" title="Hari sebelumnya"><ChevronLeft className="size-4" aria-hidden /></Link></Button>
+          <Button asChild variant="outline"><Link href={linkForDate(today, "kelengkapan")}>Hari ini</Link></Button>
+          <Button asChild variant="outline" className="size-10 px-0"><Link href={linkForDate(shiftDate(selectedDate, 1))} aria-label="Hari berikutnya" title="Hari berikutnya"><ChevronRight className="size-4" aria-hidden /></Link></Button>
+        </div>
       </section>
+      </div>
 
       {period && canSeeSensitiveRecaps && (
         <section aria-live="polite" className="rounded-2xl border border-amber-900/10 bg-gradient-to-br from-amber-50 via-card to-card p-4 shadow-sm dark:from-amber-950/20 sm:p-5">
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${missingDailyItems + missingWeeklyItems > 0 ? "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100"}`}>
-                <ClipboardCheck className="size-5" aria-hidden />
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[.15em] text-amber-800 dark:text-amber-200">Catatan untuk Kepala Asrama</p>
-                <h2 className="text-lg font-bold">
-                  {missingDailyItems + missingWeeklyItems > 0
-                    ? `${missingDailyItems + missingWeeklyItems} isian masih ditunggu`
-                    : allReportsComplete ? "Laporan kamar sudah lengkap" : "Belum ada kamar untuk dipantau"}
-                </h2>
-                <p className="text-xs text-muted-foreground">Harian {formatDate(selectedDate)} · Pekan {formatDate(selectedWeekStart)}–{formatDate(selectedWeekEnd)}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {reportRooms.length > 0 && (
-                <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
-                  <a href={weeklyShareUrl} target="_blank" rel="noopener noreferrer">
-                    <Share2 className="size-4" aria-hidden />Ringkasan ke Mudir
-                  </a>
-                </Button>
-              )}
-              <ReviewRefresh />
-            </div>
-          </header>
+          <SectionHeading
+            icon={ClipboardCheck}
+            tone={missingDailyItems + missingWeeklyItems > 0 ? "amber" : "emerald"}
+            eyebrow="Catatan untuk Kepala Asrama"
+            title={missingDailyItems + missingWeeklyItems > 0
+              ? `${missingDailyItems + missingWeeklyItems} isian masih ditunggu`
+              : allReportsComplete ? "Laporan kamar sudah lengkap" : "Belum ada kamar untuk dipantau"}
+            description={`Harian ${formatDate(selectedDate)} · Pekan ${formatDate(selectedWeekStart)}–${formatDate(selectedWeekEnd)}`}
+          >
+            {reportRooms.length > 0 && (
+              <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
+                <a href={weeklyShareUrl} target="_blank" rel="noopener noreferrer">
+                  <Share2 className="size-4" aria-hidden />Ringkasan ke Mudir
+                </a>
+              </Button>
+            )}
+            <ReviewRefresh />
+          </SectionHeading>
 
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
             {[
               {
                 key: "daily",
                 title: `Harian · ${formatDate(selectedDate)}`,
+                icon: CalendarDays,
                 rooms: dailyNotifications,
                 missing: missingDailyItems,
                 completeText: "Semua laporan harian sudah masuk. Kamar-kamar terpantau lengkap.",
@@ -595,14 +612,17 @@ export default async function AsramaPage({ searchParams }: {
               {
                 key: "weekly",
                 title: `Pekanan · ${formatDate(selectedWeekStart)}–${formatDate(selectedWeekEnd)}`,
+                icon: CheckCircle2,
                 rooms: weeklyNotifications,
                 missing: missingWeeklyItems,
                 completeText: "Huquq Sittah, pemeriksaan pelanggaran, dan status prestasi sudah ditinjau.",
               },
-            ].map((group) => (
+            ].map((group) => {
+              const Icon = group.icon;
+              return (
               <section key={group.key} className="rounded-xl border border-border/80 bg-card/90 p-3 sm:p-4">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h3 className="font-bold">{group.title}</h3>
+                  <h3 className="flex items-center gap-2 font-bold"><Icon className="size-4 text-amber-700 dark:text-amber-300" aria-hidden />{group.title}</h3>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${group.missing ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-100"}`}>
                     {group.missing ? `${group.missing} belum lengkap` : reportRooms.length ? "Lengkap" : "—"}
                   </span>
@@ -635,41 +655,22 @@ export default async function AsramaPage({ searchParams }: {
                   </ul>
                 )}
               </section>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
-
-      <section className="relative -mt-2 grid items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-lg sm:grid-cols-[auto_1fr_auto] sm:p-5">
-        <div className="relative flex size-28 items-center justify-center rounded-full"
-          style={{ background: `conic-gradient(#0f766e ${dailyProgress * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
-          <div className="flex size-20 flex-col items-center justify-center rounded-full bg-card text-center">
-            <span className="text-2xl font-extrabold tabular-nums">{dailyProgress}%</span>
-            <span className="text-[10px] font-semibold text-muted-foreground">Harian</span>
-          </div>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-primary">Ringkasan hari ini</p>
-          <h2 className="mt-1 text-lg font-bold">Jurnal kegiatan asrama</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{dailyDone} dari {dailyTotal} laporan tersimpan · {rooms.length} kamar dalam cakupan.</p>
-          <ProgressBar value={dailyProgress} />
-        </div>
-        <div className="flex flex-wrap gap-2 sm:justify-end">
-          <Button asChild variant="outline"><Link href={linkForDate(shiftDate(selectedDate, -1))} aria-label="Hari sebelumnya"><ChevronLeft className="size-4" aria-hidden />Hari sebelumnya</Link></Button>
-          <Button asChild variant="outline"><Link href={linkForDate(today, "kelengkapan")}>Hari ini</Link></Button>
-          <Button asChild variant="outline"><Link href={linkForDate(shiftDate(selectedDate, 1))} aria-label="Hari berikutnya">Hari berikutnya<ChevronRight className="size-4" aria-hidden /></Link></Button>
-        </div>
-      </section>
 
       {!period && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Belum ada semester aktif.</p>}
 
       {period && (
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <header className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-amber-700 dark:text-amber-300">Harian · {formatDate(selectedDate)}</p>
-              <h2 className="mt-1 flex items-center gap-2 text-xl font-bold"><House className="size-5 text-amber-600" aria-hidden />Kelengkapan Jurnal Asrama</h2>
-            </div>
+          <SectionHeading
+            icon={House}
+            tone="amber"
+            eyebrow={`Harian · ${formatDate(selectedDate)}`}
+            title="Kelengkapan Jurnal Asrama"
+          >
             <form action="/asrama" method="get" className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="view" value={selectedView} />
               <label className="grid gap-1 text-xs font-semibold">Pilih tanggal
@@ -679,7 +680,7 @@ export default async function AsramaPage({ searchParams }: {
               </label>
               <Button type="submit" variant="outline">Tampilkan</Button>
             </form>
-          </header>
+          </SectionHeading>
           {rooms.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada kamar dalam cakupan akses.</p> : (
             <ul className="grid gap-3 md:grid-cols-2">
               {rooms.map((room) => {
@@ -708,17 +709,18 @@ export default async function AsramaPage({ searchParams }: {
 
       {period && (
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-teal-700 dark:text-teal-300">Pekan · {formatDate(selectedWeekStart)} – {formatDate(selectedWeekEnd)}</p>
-              <h2 className="mt-1 text-xl font-bold">Progress Pekanan</h2>
-            </div>
+          <SectionHeading
+            icon={BookOpenCheck}
+            tone="teal"
+            eyebrow={`Pekan · ${formatDate(selectedWeekStart)} – ${formatDate(selectedWeekEnd)}`}
+            title="Progress Pekanan"
+          >
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline"><Link href={linkForWeek(shiftDate(selectedWeekStart, -7))}><ChevronLeft className="size-4" aria-hidden />Pekan sebelumnya</Link></Button>
               <Button asChild variant="outline"><Link href={linkForWeek(thisWeek)}>Pekan ini</Link></Button>
               <Button asChild variant="outline"><Link href={linkForWeek(shiftDate(selectedWeekStart, 7))}>Pekan berikutnya<ChevronRight className="size-4" aria-hidden /></Link></Button>
             </div>
-          </header>
+          </SectionHeading>
           <div className="rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-100"><BookOpenCheck className="size-5" aria-hidden /></span>
@@ -764,21 +766,16 @@ export default async function AsramaPage({ searchParams }: {
 
       {period && (
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <header className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-100">
-              <Sparkles className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h2 className="text-xl font-bold">Akumulasi perkembangan semester</h2>
-              <p className="text-sm text-muted-foreground">
-                Data tersimpan selama {semesterLabel[period.name]} · target ziyadah {APP_CONFIG.intensiveSemesterTargetPages} halaman.
-              </p>
-            </div>
-          </header>
+          <SectionHeading
+            icon={ChartNoAxesColumnIncreasing}
+            tone="violet"
+            title="Akumulasi perkembangan semester"
+            description={`Data tersimpan selama ${semesterLabel[period.name]} · target ziyadah ${APP_CONFIG.intensiveSemesterTargetPages} halaman.`}
+          />
 
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="space-y-3 rounded-xl border border-teal-900/10 bg-teal-50/30 p-3 dark:bg-teal-950/10 sm:p-4">
-              <h3 className="font-bold">Halaqah Tahfizh reguler</h3>
+              <SectionHeading as="h3" icon={BookOpen} tone="teal" title="Halaqah Tahfizh reguler" />
               {regularHalaqahs.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Belum ada halaqah reguler dalam cakupan.</p>
               ) : regularHalaqahs.map((group) => (
@@ -808,7 +805,7 @@ export default async function AsramaPage({ searchParams }: {
             </section>
 
             <section className="space-y-3 rounded-xl border border-amber-900/10 bg-amber-50/30 p-3 dark:bg-amber-950/10 sm:p-4">
-              <h3 className="font-bold">Tahfizh Intensif Nukhbatul Huffazh</h3>
+              <SectionHeading as="h3" icon={Sparkles} tone="amber" title="Tahfizh Intensif Nukhbatul Huffazh" />
               {intensiveGroups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Belum ada halaqah intensif dalam cakupan.</p>
               ) : intensiveGroups.map((group) => (
@@ -838,10 +835,13 @@ export default async function AsramaPage({ searchParams }: {
             </section>
 
             <section className="space-y-3 rounded-xl border border-sky-900/10 bg-sky-50/30 p-3 dark:bg-sky-950/10 xl:col-span-2 sm:p-4">
-              <div>
-                <h3 className="font-bold">Kamar asrama</h3>
-                <p className="text-xs text-muted-foreground">Kehadiran: hadir / jumlah input · Adab: rata-rata Huquq Sittah dari 6 hak.</p>
-              </div>
+              <SectionHeading
+                as="h3"
+                icon={House}
+                tone="sky"
+                title="Kamar asrama"
+                description="Kehadiran: hadir / jumlah input · Adab: rata-rata Huquq Sittah dari 6 hak."
+              />
               {rooms.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Belum ada kamar dalam cakupan.</p>
               ) : (
@@ -882,13 +882,13 @@ export default async function AsramaPage({ searchParams }: {
 
       {period && canSeeSensitiveRecaps && (
         <section id="rincian-input" className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <header className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-sky-700 dark:text-sky-300">Pemeriksaan · Admin & Kepala Asrama</p>
-              <h2 className="mt-1 text-xl font-bold">Rincian hasil input</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Pilih kamar, tanggal, dan pekan untuk melihat data yang sudah dikirim.</p>
-            </div>
-          </header>
+          <SectionHeading
+            icon={ClipboardCheck}
+            tone="sky"
+            eyebrow="Pemeriksaan · Admin & Kepala Asrama"
+            title="Rincian hasil input"
+            description="Pilih kamar, tanggal, dan pekan untuk melihat data yang sudah dikirim."
+          />
 
           <form action="/asrama" method="get" className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
             <input type="hidden" name="view" value={selectedView} />
@@ -907,17 +907,19 @@ export default async function AsramaPage({ searchParams }: {
           </form>
 
           <section className="space-y-4 rounded-xl border border-sky-900/10 bg-sky-50/20 p-3 dark:bg-sky-950/10 sm:p-4">
-            <header className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="flex items-center gap-2 font-bold"><House className="size-4 text-sky-700" aria-hidden />Jurnal harian · {rooms.find((room) => room.id === selectedRoomId)?.name}</h3>
-                <p className="text-xs text-muted-foreground">{formatDate(selectedDate)} · laporan dan foto yang telah disimpan</p>
-              </div>
+            <SectionHeading
+              as="h3"
+              icon={House}
+              tone="sky"
+              title={`Jurnal harian · ${rooms.find((room) => room.id === selectedRoomId)?.name ?? "Kamar"}`}
+              description={`${formatDate(selectedDate)} · laporan dan foto yang telah disimpan`}
+            >
               <span className="text-xs text-muted-foreground">
                 {selectedDailyJournal?.updatedAt
                   ? `Terakhir diperbarui ${new Intl.DateTimeFormat("id-ID", { dateStyle: "short", timeStyle: "short", timeZone: APP_CONFIG.timeZone }).format(selectedDailyJournal.updatedAt)}`
                   : "Belum ada laporan untuk tanggal ini"}
               </span>
-            </header>
+            </SectionHeading>
 
             {selectedRoomStudents.length === 0 ? (
               <p className="rounded-lg bg-card p-3 text-sm text-muted-foreground">Belum ada santri di kamar ini.</p>
@@ -973,10 +975,13 @@ export default async function AsramaPage({ searchParams }: {
           </section>
 
           <section className="space-y-4 rounded-xl border border-amber-900/10 bg-amber-50/20 p-3 dark:bg-amber-950/10 sm:p-4">
-            <header>
-              <h3 className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-amber-700" aria-hidden />Jurnal pekanan · {rooms.find((room) => room.id === selectedRoomId)?.name}</h3>
-              <p className="text-xs text-muted-foreground">{formatDate(selectedWeekStart)} – {formatDate(selectedWeekEnd)}</p>
-            </header>
+            <SectionHeading
+              as="h3"
+              icon={CheckCircle2}
+              tone="amber"
+              title={`Jurnal pekanan · ${rooms.find((room) => room.id === selectedRoomId)?.name ?? "Kamar"}`}
+              description={`${formatDate(selectedWeekStart)} – ${formatDate(selectedWeekEnd)}`}
+            />
             {!selectedWeeklyReview ? (
               <p className="rounded-lg bg-card p-3 text-sm text-muted-foreground">Belum ada input pekanan untuk kamar dan pekan ini.</p>
             ) : (
@@ -1035,14 +1040,14 @@ export default async function AsramaPage({ searchParams }: {
 
       {canSeeSensitiveRecaps && (
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <SectionHeading icon={ListChecks} tone="rose" title="Rekap asrama" description="Pilih daftar izin harian atau pelanggaran pekanan." />
           <nav aria-label="Rekap asrama" className="flex flex-wrap gap-2">
             <Button asChild variant={selectedView === "izin" ? undefined : "outline"}><Link href={linkForDate(selectedDate, "izin")}>Daftar Izin</Link></Button>
             <Button asChild variant={selectedView === "pelanggaran" ? undefined : "outline"}><Link href={linkForDate(selectedDate, "pelanggaran")}>Pelanggaran pekanan</Link></Button>
           </nav>
           {selectedView === "izin" && (
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold">Daftar Izin · {formatDate(selectedDate)}</h3>
+              <SectionHeading as="h3" icon={CalendarDays} tone="amber" title={`Daftar Izin · ${formatDate(selectedDate)}`}>
                 {dailyAbsenceShareUrl && (
                   <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
                     <a href={dailyAbsenceShareUrl} target="_blank" rel="noopener noreferrer">
@@ -1050,7 +1055,7 @@ export default async function AsramaPage({ searchParams }: {
                     </a>
                   </Button>
                 )}
-              </div>
+              </SectionHeading>
               {dailyAbsenceShareUrl && <p className="mt-1 text-xs text-muted-foreground">Pilih grup Wali Kelas yang sesuai sebelum mengirim. Keterangan pribadi tidak disertakan.</p>}
               {absenceRows.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Tidak ada santri berstatus S, I, atau A pada tanggal ini.</p> : (
                 <ul className="mt-2 divide-y divide-border">
@@ -1069,7 +1074,7 @@ export default async function AsramaPage({ searchParams }: {
           )}
           {selectedView === "pelanggaran" && (
             <div>
-              <h3 className="font-bold">Pelanggaran pekan {formatDate(selectedWeekStart)} – {formatDate(selectedWeekEnd)}</h3>
+              <SectionHeading as="h3" icon={AlertTriangle} tone="rose" title={`Pelanggaran pekan ${formatDate(selectedWeekStart)} – ${formatDate(selectedWeekEnd)}`} />
               {violations.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Belum ada pelanggaran yang dicatat pada pekan ini.</p> : (
                 <ul className="mt-2 divide-y divide-border">
                   {violations.map((entry) => (

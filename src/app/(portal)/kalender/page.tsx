@@ -12,6 +12,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { canAccess } from "@/features/auth/permissions";
 import { requireProfile } from "@/features/auth/session";
@@ -157,10 +159,14 @@ export default async function AcademicCalendarPage({ searchParams }: {
   }
 
   const cells = getMonthCells(selectedMonth, events, currentDay);
+  const agendaDays = cells.filter((cell) => cell && cell.activeEvents.length > 0).length;
+  const daysInMonth = new Date(Date.UTC(yearNumber, monthNumber, 0)).getUTCDate();
+  const agendaDayCoverage = daysInMonth ? Math.round(agendaDays / daysInMonth * 100) : 0;
+  const agendaCategoryCount = new Set(events.map((event) => event.category)).size;
   const weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
         <MosqueHeaderScene />
         <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">
           <CalendarDays className="size-4" aria-hidden />{APP_CONFIG.name} · kalender pesantren
@@ -172,19 +178,56 @@ export default async function AcademicCalendarPage({ searchParams }: {
         </p>
       </section>
 
-      <form action="/kalender" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end">
-        <label className="grid flex-1 gap-1 text-sm font-semibold">
-          Tahun ajaran
-          <select name="year" defaultValue={selectedYear?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={academicYears.length === 0}>
-            {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.isActive ? " · Aktif" : ""}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-semibold">
-          Bulan
-          <input type="month" name="month" min={startMonth || undefined} max={endMonth || undefined} defaultValue={selectedMonth} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={!selectedYear} />
-        </label>
-        <Button type="submit" disabled={!selectedYear}>Tampilkan agenda</Button>
-      </form>
+      {selectedYear && !migrationMissing && (
+        <FloatingSummary
+          title="Ringkasan agenda"
+          description={`${selectedYear.name} · ${monthLabel}`}
+          icon={CalendarDays}
+          tone="indigo"
+          columns={3}
+          items={[
+            {
+              label: "Agenda bulan ini",
+              value: events.length,
+              note: "Agenda yang dapat Anda lihat",
+              icon: BookOpenText,
+              tone: "indigo",
+            },
+            {
+              label: "Hari beragenda",
+              value: `${agendaDays}/${daysInMonth}`,
+              note: "Tanggal dengan kegiatan terjadwal",
+              icon: CalendarDays,
+              tone: "teal",
+              progress: { value: agendaDayCoverage, label: `${agendaDayCoverage}% hari dalam bulan ini` },
+            },
+            {
+              label: "Jenis kegiatan",
+              value: agendaCategoryCount,
+              note: "Kategori agenda yang tercatat",
+              icon: Sparkles,
+              tone: "amber",
+            },
+          ]}
+        />
+      )}
+
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode agenda" description="Atur tahun ajaran dan bulan yang ingin dilihat." />
+        <form action="/kalender" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+          <label className="grid flex-1 gap-1 text-sm font-semibold">
+            Tahun ajaran
+            <select name="year" defaultValue={selectedYear?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={academicYears.length === 0}>
+              {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.isActive ? " · Aktif" : ""}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Bulan
+            <input type="month" name="month" min={startMonth || undefined} max={endMonth || undefined} defaultValue={selectedMonth} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={!selectedYear} />
+          </label>
+          <Button type="submit" disabled={!selectedYear}>Tampilkan agenda</Button>
+        </form>
+      </section>
 
       {migrationMissing && (
         <section role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
@@ -202,13 +245,14 @@ export default async function AcademicCalendarPage({ searchParams }: {
       ) : (
         <>
           <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <header className="flex items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
-              <div>
-                <h2 className="font-bold">{monthLabel}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Agenda pesantren dan kegiatan penting</p>
-              </div>
-              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">{events.length} agenda</span>
-            </header>
+            <SectionHeading
+              icon={CalendarDays}
+              tone="teal"
+              title={monthLabel}
+              description="Agenda pesantren dan kegiatan penting"
+            >
+              <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-teal-800 dark:bg-teal-900/70 dark:text-teal-100">{events.length} agenda</span>
+            </SectionHeading>
             <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-[11px] font-bold text-muted-foreground sm:text-xs">
               {weekdays.map((day) => <span key={day} className="py-2">{day}</span>)}
             </div>
@@ -228,13 +272,14 @@ export default async function AcademicCalendarPage({ searchParams }: {
           </section>
 
           <section className="space-y-3">
-            <header className="flex items-end justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.14em] text-teal-700 dark:text-teal-300">Catat tanggalnya</p>
-                <h2 className="mt-1 text-xl font-bold">Agenda bulan ini</h2>
-              </div>
-              <span className="text-xs text-muted-foreground">{selectedYear.name}</span>
-            </header>
+            <SectionHeading
+              icon={Sparkles}
+              tone="amber"
+              eyebrow="Catat tanggalnya"
+              title="Agenda bulan ini"
+            >
+              <span className="text-xs font-semibold text-muted-foreground">{selectedYear.name}</span>
+            </SectionHeading>
 
             {events.length === 0 && !migrationMissing && (
               <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
@@ -264,7 +309,12 @@ export default async function AcademicCalendarPage({ searchParams }: {
                           {!event.isPublished && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Draf · Admin</span>}
                           <time className="text-xs font-semibold text-muted-foreground">{formatDateRange(event.startDate, event.endDate)}</time>
                         </div>
-                        <h3 className="mt-3 text-lg font-bold">{event.title}</h3>
+                        <h3 className="mt-3 flex items-start gap-2 text-lg font-bold">
+                          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+                            <CalendarDays className="size-4" aria-hidden />
+                          </span>
+                          {event.title}
+                        </h3>
                         {event.details && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{event.details}</p>}
                         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           {event.location && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" aria-hidden />{event.location}</span>}
@@ -294,11 +344,12 @@ export default async function AcademicCalendarPage({ searchParams }: {
 
           {profile.role === "ADMIN" && !migrationMissing && (
             <details id="kelola" open={!!editEvent} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 bg-violet-100/80 px-4 dark:bg-violet-950/55 sm:px-5 [&::-webkit-details-marker]:hidden">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-white/75 text-violet-800 dark:bg-violet-900/70 dark:text-violet-100">
                   {editEvent ? <Pencil className="size-5" aria-hidden /> : <CalendarDays className="size-5" aria-hidden />}
                 </span>
-                <span className="font-bold">{editEvent ? "Ubah agenda" : "Tambah agenda akademik"}</span>
+                <span className="flex-1 font-bold">{editEvent ? "Ubah agenda" : "Tambah agenda akademik"}</span>
+                <span className="text-xs font-semibold text-violet-800 dark:text-violet-200">Kelola</span>
               </summary>
               <div className="border-t border-border p-4 sm:p-5">
                 <AcademicEventForm
@@ -323,10 +374,7 @@ export default async function AcademicCalendarPage({ searchParams }: {
       )}
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        <header className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200"><BookOpenText className="size-5" aria-hidden /></span>
-          <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Panduan singkat</p><h2 className="font-bold">Cara mengikuti agenda</h2></div>
-        </header>
+        <SectionHeading icon={BookOpenText} tone="indigo" eyebrow="Panduan singkat" title="Cara mengikuti agenda" />
         <ol className="mt-4 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
           <li className="rounded-xl bg-muted/40 p-3"><span className="font-bold text-foreground">01 · Pilih periode.</span> Gunakan tahun ajaran dan bulan untuk melihat jadwal yang sesuai.</li>
           <li className="rounded-xl bg-muted/40 p-3"><span className="font-bold text-foreground">02 · Buka rincian.</span> Periksa tanggal, lokasi, dan keterangan agenda sebelum kegiatan.</li>

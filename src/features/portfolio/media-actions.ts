@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { APP_CONFIG } from "@/config/constants";
 import { getActiveProfile } from "@/features/auth/session";
 import { getSupabaseAdminClient } from "@/features/auth/supabase-admin";
 import { db } from "@/lib/db";
@@ -27,7 +28,7 @@ export async function uploadPortfolioMedia(
   if (!parsed.success) return { ok: false, message: "Pilihan berkas tidak valid." };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Pilih foto sebelum menyimpan." };
-  if (file.size > 5 * 1024 * 1024) return { ok: false, message: "Ukuran gambar maksimal 5 MB." };
+  if (file.size > APP_CONFIG.maxImageUploadBytes) return { ok: false, message: "Ukuran gambar maksimal 15 MB." };
   if (!acceptedTypes.has(file.type)) return { ok: false, message: "Gunakan format JPG, PNG, atau WebP." };
 
   const target = parsed.data.kind === "studentPortrait"

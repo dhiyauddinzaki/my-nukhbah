@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Construction } from "lucide-react";
+import { BookOpen, CalendarDays, Construction, GraduationCap, House, UsersRound } from "lucide-react";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Button } from "@/components/ui/button";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { APP_CONFIG } from "@/config/constants";
 import { canAccess, sections, type Section } from "@/features/auth/permissions";
 import { requireProfile } from "@/features/auth/session";
+import { db } from "@/lib/db";
 
 const plannedContent: Record<Section, string[]> = {
-  admin: ["Ringkasan operasional"],
+  admin: [],
   asrama: ["Rekap kegiatan per kamar"],
   pembinaan: ["Jurnal Al-Quran"],
   mutamayyizun: ["Peringkat bulanan per kategori"],
@@ -29,11 +32,22 @@ export default async function SectionPage({ params, searchParams }: {
   const active = section as Section;
   const { keluar } = await searchParams;
   const period = await getActiveSemester();
+  const adminCounts = active === "admin"
+    ? await Promise.all([
+        db.student.count(),
+        period ? db.enrollment.count({ where: { semesterId: period.id } }) : Promise.resolve(0),
+        period ? db.classroom.count({ where: { semesterId: period.id } }) : Promise.resolve(0),
+        period ? db.room.count({ where: { semesterId: period.id } }) : Promise.resolve(0),
+        period ? db.halaqah.count({ where: { semesterId: period.id } }) : Promise.resolve(0),
+      ])
+    : [0, 0, 0, 0, 0];
+  const [allStudents, enrolledStudents, classroomCount, roomCount, halaqahCount] = adminCounts;
+  const enrollmentProgress = allStudents > 0 ? Math.min(100, Math.round(enrolledStudents / allStudents * 100)) : 0;
 
   return (
     <>
       {keluar === "gagal" && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-4 text-sm">Sesi belum berhasil ditutup. Coba keluar kembali.</p>}
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
+      <section className={`mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10 ${active === "admin" ? "pb-16 sm:pb-20" : ""}`}>
         <MosqueHeaderScene />
         <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">{sections[active].title}</h1>
@@ -42,21 +56,34 @@ export default async function SectionPage({ params, searchParams }: {
         </p>
       </section>
       {active === "admin" && (
-        <section className="mt-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-          <h2 className="font-bold">Master data dan periode akademik</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Kelola santri, kelas, kamar, halaqah, tahun ajaran, dan semester.</p>
-          <Button asChild className="mt-4"><Link href="/admin/master">Buka master data</Link></Button>
-        </section>
+        <FloatingSummary
+          title="Master data semester aktif"
+          description={period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
+          icon={CalendarDays}
+          tone="indigo"
+          items={[
+            {
+              label: "Santri ditempatkan",
+              value: `${enrolledStudents}/${allStudents}`,
+              note: "Penempatan pada semester aktif",
+              icon: UsersRound,
+              tone: "teal",
+              progress: { value: enrollmentProgress, label: `${enrollmentProgress}% dari data santri` },
+            },
+            { label: "Kelas", value: classroomCount, icon: GraduationCap, tone: "indigo" },
+            { label: "Kamar", value: roomCount, icon: House, tone: "amber" },
+            { label: "Halaqah", value: halaqahCount, icon: BookOpen, tone: "emerald" },
+          ]}
+        >
+          <Button asChild className="min-h-9 px-3 text-xs"><Link href="/admin/master">Kelola master data</Link></Button>
+        </FloatingSummary>
       )}
-      <section className="mt-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-        <div className="flex items-center gap-3">
-          <span className="rounded-xl bg-muted p-3"><Construction className="size-5" aria-hidden /></span>
-          <h2 className="font-bold">Modul dalam pengembangan</h2>
-        </div>
+      {plannedContent[active].length > 0 && <section className="mt-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+        <SectionHeading icon={Construction} tone="amber" title="Modul dalam pengembangan" />
         <ul className="mt-4 divide-y divide-border text-sm text-muted-foreground">
           {plannedContent[active].map((item) => <li key={item} className="py-3">{item}</li>)}
         </ul>
-      </section>
+      </section>}
     </>
   );
 }

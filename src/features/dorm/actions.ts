@@ -3,6 +3,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { APP_CONFIG } from "@/config/constants";
 import { getActiveProfile } from "@/features/auth/session";
 import { getSupabaseServerClient } from "@/features/auth/supabase";
 import { db } from "@/lib/db";
@@ -203,7 +204,7 @@ async function savePhoto(formData: FormData, journalId: string, key: PhotoKey) {
     return null;
   }
   if (!(file instanceof File) || file.size === 0) return currentPath ?? null;
-  if (file.size > 5 * 1024 * 1024) throw new InputError("Ukuran foto maksimal 5 MB.");
+  if (file.size > APP_CONFIG.maxImageUploadBytes) throw new InputError("Ukuran foto maksimal 15 MB.");
   if (!file.type.startsWith("image/")) throw new InputError("File harus berupa gambar.");
 
   const extension = file.name.includes(".")

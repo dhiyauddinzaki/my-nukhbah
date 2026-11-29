@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { Filter, ImagePlus, PenLine, Pencil, Search, Share2, SlidersHorizontal, UsersRound } from "lucide-react";
+import { CalendarDays, Filter, GraduationCap, ImagePlus, Pencil, Share2, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { Field, Hidden, Select, card } from "@/features/academic/master-fields";
 import { MasterForm } from "@/features/academic/master-form";
@@ -190,7 +191,7 @@ export default async function MasterPage({ searchParams }: {
       </header>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className={card}>
-          <h2 className="text-lg font-bold">Tahun ajaran dan semester</h2>
+          <SectionHeading icon={CalendarDays} tone="indigo" title="Tahun ajaran dan semester" />
           {periods.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada tahun ajaran.</p> : (
             <>
               <form action={route} method="get" className="flex flex-wrap items-end gap-2">
@@ -240,12 +241,12 @@ export default async function MasterPage({ searchParams }: {
           )}
         </section>
         <section className={`${card} lg:col-span-2`}>
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-bold"><ImagePlus className="size-5 text-teal-700" />Pusat Data Media</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Kelola foto santri dan tanda tangan dalam penyimpanan privat. Format JPG, PNG, atau WebP, maksimal 5 MB.
-            </p>
-          </div>
+          <SectionHeading
+            icon={ImagePlus}
+            tone="sky"
+            title="Pusat Data Media"
+            description="Kelola foto santri dan tanda tangan dalam penyimpanan privat. Format JPG, PNG, atau WebP, maksimal 15 MB."
+          />
           {signers.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada Murabbi, Muhaffizh, atau Kepala Asrama aktif.</p>
           ) : (
@@ -270,7 +271,7 @@ export default async function MasterPage({ searchParams }: {
           )}
         </section>
         <section className={card}>
-          <h2 className="text-lg font-bold">Tambah tahun ajaran</h2>
+          <SectionHeading icon={CalendarDays} tone="teal" title="Tambah tahun ajaran" />
           <MasterForm label="Buat tahun ajaran" resetOnSuccess>
             <Hidden name="operation" value="year" />
             <Field label="Nama tahun ajaran" name="name" placeholder="2026/2027" pattern="[0-9]{4}/[0-9]{4}" maxLength={9} required />
@@ -289,13 +290,12 @@ export default async function MasterPage({ searchParams }: {
       )}
       {editable && (
         <section className={card}>
-          <div>
-            <h2 className="text-xl font-bold">Naik kelas / pindah kelompok massal</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pilih satu kelas, kamar, atau halaqah dari semester arsip, lalu tetapkan kelompok tujuan untuk seluruh anggotanya.
-              Data lama tidak diubah; santri yang sudah memiliki penempatan di semester aktif akan dilewati.
-            </p>
-          </div>
+          <SectionHeading
+            icon={UsersRound}
+            tone="amber"
+            title="Naik kelas / pindah kelompok massal"
+            description="Pilih satu kelas, kamar, atau halaqah dari semester arsip, lalu tetapkan kelompok tujuan untuk seluruh anggotanya. Data lama tidak diubah; santri yang sudah memiliki penempatan di semester aktif akan dilewati."
+          />
           {archivedGroups.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada kelompok dari semester yang diarsipkan untuk dipindahkan.</p>
           ) : !classrooms.length && !rooms.length && !halaqahs.length ? (
@@ -328,12 +328,12 @@ export default async function MasterPage({ searchParams }: {
       )}
       {semesterId && (
         <section className={card}>
-          <div>
-            <h2 className="text-xl font-bold">Program ekstra dan anggota</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Atur halaqah khusus, Muhaffizh, dan roster santri secara terpisah dari halaqah reguler.
-            </p>
-          </div>
+          <SectionHeading
+            icon={UsersRound}
+            tone="violet"
+            title="Program ekstra dan anggota"
+            description="Atur halaqah khusus, Muhaffizh, dan roster santri secara terpisah dari halaqah reguler."
+          />
           <div className="grid gap-4 xl:grid-cols-2">
             <ExtraGroupPanel
               semesterId={semesterId}
@@ -355,12 +355,12 @@ export default async function MasterPage({ searchParams }: {
         </section>
       )}
       <section className={card}>
-        <div>
-          <h2 className="text-xl font-bold">Akses portfolio wali</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Kaitkan akun Wali Santri dengan anaknya. Setiap penyimpanan mengganti daftar aktif untuk wali yang dipilih.
-          </p>
-        </div>
+        <SectionHeading
+          icon={UsersRound}
+          tone="sky"
+          title="Akses portfolio wali"
+          description="Kaitkan akun Wali Santri dengan anaknya. Setiap penyimpanan mengganti daftar aktif untuk wali yang dipilih."
+        />
         {guardians.length === 0 ? (
           <p className="text-sm text-muted-foreground">Belum ada profil Wali Santri aktif. Buat profil dengan role WALI_SANTRI terlebih dahulu.</p>
         ) : extraStudents.length === 0 ? (
@@ -404,7 +404,7 @@ export default async function MasterPage({ searchParams }: {
         )}
       </section>
       <section className={card}>
-        <h2 className="text-lg font-bold">Santri dan penempatan <span className="text-sm font-normal text-muted-foreground">({total})</span></h2>
+        <SectionHeading icon={GraduationCap} tone="teal" title={`Santri dan penempatan · ${total}`} />
         {(editable || !semesterId) && (
           <details>
             <summary className="cursor-pointer py-2 text-sm font-semibold">Tambah santri</summary>
@@ -412,8 +412,9 @@ export default async function MasterPage({ searchParams }: {
           </details>
         )}
         <details open={!!(query || sortValue !== "name-asc" || roomIdFilter || classroomIdFilter || halaqahIdFilter)} className="rounded-xl border border-border p-3">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
-            <SlidersHorizontal className="size-4 text-teal-700" />Cari, sort, & filter
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl bg-teal-100/80 px-3 py-2 text-sm font-bold dark:bg-teal-950/55">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-white/75 text-teal-800 dark:bg-teal-900/70 dark:text-teal-100"><SlidersHorizontal className="size-4" aria-hidden /></span>
+            Cari, sort, & filter
           </summary>
           <form action={route} method="get" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <Hidden name="semester" value={semesterId ?? ""} />

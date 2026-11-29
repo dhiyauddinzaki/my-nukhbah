@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
-import { BookOpen, CalendarDays, House } from "lucide-react";
+import { BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, House, UsersRound } from "lucide-react";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { DormJournalForm } from "@/features/dorm/journal-form";
@@ -140,10 +142,16 @@ export default async function PembinaanPage({ searchParams }: {
         take: 20,
       })
     : [];
+  const submittedTahfidzStudents = new Set(tahfidzEntries.map((entry) => entry.studentId)).size;
+  const dailyPresenceCount = journal?.dailyPresences.length ?? 0;
+  const weeklyAdabCount = weeklyReview?.adabScores.length ?? 0;
+  const dailyPresenceProgress = students.length ? Math.round(dailyPresenceCount / students.length * 100) : 0;
+  const weeklyAdabProgress = students.length ? Math.round(weeklyAdabCount / students.length * 100) : 0;
+  const tahfidzProgress = halaqahStudents.length ? Math.round(submittedTahfidzStudents / halaqahStudents.length * 100) : 0;
 
   return (
     <>
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-10 sm:pb-20">
         <MosqueHeaderScene />
         <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Ruang Pembinaan</h1>
@@ -152,16 +160,42 @@ export default async function PembinaanPage({ searchParams }: {
         </p>
       </section>
 
+      <FloatingSummary
+        title="Ringkasan pengisian"
+        description={`Harian ${selectedDate} · Pekan ${selectedWeekStartDate}`}
+        icon={ClipboardCheck}
+        tone="amber"
+        columns={3}
+        items={[
+          {
+            label: "Kehadiran kamar",
+            value: `${dailyPresenceCount}/${students.length}`,
+            note: "Catatan santri pada tanggal terpilih",
+            icon: House,
+            tone: "amber",
+            progress: { value: dailyPresenceProgress, label: `${dailyPresenceProgress}% terisi` },
+          },
+          {
+            label: "Penilaian adab",
+            value: `${weeklyAdabCount}/${students.length}`,
+            note: "Skor pekanan yang tersimpan",
+            icon: ClipboardCheck,
+            tone: "teal",
+            progress: { value: weeklyAdabProgress, label: `${weeklyAdabProgress}% terisi` },
+          },
+          {
+            label: "Jurnal Tahfizh",
+            value: `${submittedTahfidzStudents}/${halaqahStudents.length}`,
+            note: `${tahfidzEntries.length} entri pada halaqah terpilih`,
+            icon: BookOpenCheck,
+            tone: "indigo",
+            progress: { value: tahfidzProgress, label: `${tahfidzProgress}% santri tercatat` },
+          },
+        ]}
+      />
+
       <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <header className="flex items-center gap-3 border-l-4 border-l-amber-500 bg-amber-50/70 p-4 dark:bg-amber-950/20 sm:p-5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
-            <House className="size-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.15em] text-amber-800 dark:text-amber-200">Asrama · pembinaan keseharian</p>
-            <h2 className="text-lg font-bold">Jurnal Asrama</h2>
-          </div>
-        </header>
+        <SectionHeading icon={House} tone="amber" eyebrow="Asrama · pembinaan keseharian" title="Jurnal Asrama" />
         <div className="space-y-4 p-4 sm:p-6">
 
         {!period && <p className="mt-4 text-sm text-muted-foreground">Belum ada semester aktif. Hubungi Admin untuk mengaktifkan periode.</p>}
@@ -220,15 +254,7 @@ export default async function PembinaanPage({ searchParams }: {
         </div>
       </section>
       <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <header className="flex items-center gap-3 border-l-4 border-l-teal-600 bg-teal-50/70 p-4 dark:bg-teal-950/20 sm:p-5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">
-            <BookOpen className="size-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.15em] text-teal-800 dark:text-teal-200">Al-Quran · ziyadah & pemeliharaan hafalan</p>
-            <h2 className="text-lg font-bold">Jurnal Tahfizh</h2>
-          </div>
-        </header>
+        <SectionHeading icon={BookOpen} tone="teal" eyebrow="Al-Quran · ziyadah & pemeliharaan hafalan" title="Jurnal Tahfizh" />
         <div className="space-y-4 p-4 sm:p-6">
         <p className="text-sm text-muted-foreground">Catat posisi hafalan per juz dan halaman untuk setiap pekan.</p>
         {!period && <p className="mt-4 text-sm text-muted-foreground">Belum ada semester aktif.</p>}

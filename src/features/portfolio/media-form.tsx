@@ -30,6 +30,7 @@ export function PortfolioMediaForm({
           required
           className="min-h-10 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
         />
+        <span className="text-[11px] font-normal text-muted-foreground">Maksimal 15 MB · JPG, PNG, atau WebP</span>
       </label>
       <Button type="submit" variant="outline" disabled={pending} className="min-h-10 px-3 text-xs">
         {pending ? "Mengunggah…" : "Simpan"}

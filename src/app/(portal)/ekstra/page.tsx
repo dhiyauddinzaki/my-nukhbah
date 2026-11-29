@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
-import { BookOpenCheck, CalendarDays, Sparkles } from "lucide-react";
+import { Archive, BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, Sparkles, UsersRound } from "lucide-react";
+import { FloatingSummary } from "@/components/ui/floating-summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { canAccess } from "@/features/auth/permissions";
@@ -119,10 +121,13 @@ export default async function ExtraPage({ searchParams }: {
           : Promise.resolve([]),
       ])
     : [[], [], [], [], []];
+  const selectedWeekEntries = program === "TAHFIZH_INTENSIF" ? intensiveEntries : ummiEntries;
+  const submittedStudentCount = new Set(selectedWeekEntries.map((entry) => entry.studentId)).size;
+  const weeklyProgress = students.length ? Math.round(submittedStudentCount / students.length * 100) : 0;
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
         <MosqueHeaderScene />
         <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Program pekanan</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-4xl">Jurnal Ekstra</h1>
@@ -132,16 +137,40 @@ export default async function ExtraPage({ searchParams }: {
         </p>
       </section>
 
+      <FloatingSummary
+        title="Ringkasan halaqah"
+        description={`${selectedHalaqah?.name ?? "Belum ada halaqah"} · Pekan ${weekStartDate}`}
+        icon={ClipboardCheck}
+        tone="violet"
+        columns={3}
+        items={[
+          {
+            label: "Santri terdaftar",
+            value: students.length,
+            note: selectedHalaqah?.teacher.displayName ?? "Muhaffizh belum ditentukan",
+            icon: UsersRound,
+            tone: "violet",
+          },
+          {
+            label: "Santri tercatat",
+            value: `${submittedStudentCount}/${students.length}`,
+            note: "Santri dengan jurnal pekan ini",
+            icon: ClipboardCheck,
+            tone: "teal",
+            progress: { value: weeklyProgress, label: `${weeklyProgress}% cakupan jurnal` },
+          },
+          {
+            label: "Entri pekan ini",
+            value: selectedWeekEntries.length,
+            note: program === "TAHFIZH_INTENSIF" ? "Ziyadah, Murajaah, dan Tasmi'" : "Pembelajaran dan ujian UMMI",
+            icon: program === "TAHFIZH_INTENSIF" ? BookOpenCheck : BookOpen,
+            tone: "amber",
+          },
+        ]}
+      />
+
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <header className="flex items-center gap-3 border-l-4 border-l-teal-600 bg-teal-50/70 p-4 dark:bg-teal-950/20 sm:p-5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">
-            <Sparkles className="size-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.15em] text-teal-800 dark:text-teal-200">Tahfizh Intensif · Tahsin UMMI</p>
-            <h2 className="text-lg font-bold">Laporan perkembangan pekanan</h2>
-          </div>
-        </header>
+        <SectionHeading icon={Sparkles} tone="violet" eyebrow="Tahfizh Intensif · Tahsin UMMI" title="Laporan perkembangan pekanan" />
         <div className="space-y-4 p-4 sm:p-6">
           {!period && <p className="text-sm text-muted-foreground">Belum ada semester aktif. Hubungi Admin untuk mengaktifkan periode.</p>}
           {period && (
@@ -232,8 +261,10 @@ export default async function ExtraPage({ searchParams }: {
 
       {period && selectedHalaqah && program === "TAHFIZH_INTENSIF" && intensiveHistory.length > 0 && (
         <details className="rounded-2xl border border-border bg-card shadow-sm">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-4 font-bold [&::-webkit-details-marker]:hidden">
-            Riwayat Intensif dan Ujian Tasmi' <ChevronHistory />
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-t-2xl bg-amber-100/80 px-4 font-bold dark:bg-amber-950/55 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white/75 text-amber-800 dark:bg-amber-900/70 dark:text-amber-100"><BookOpenCheck className="size-5" aria-hidden /></span>
+            <span className="flex-1">Riwayat Intensif dan Ujian Tasmi&apos;</span>
+            <ChevronHistory />
           </summary>
           <ul className="divide-y divide-border border-t border-border px-4">
             {intensiveHistory.map((entry) => (
@@ -252,8 +283,10 @@ export default async function ExtraPage({ searchParams }: {
       )}
       {period && selectedHalaqah && program === "TAHSIN_UMMI" && ummiHistory.length > 0 && (
         <details className="rounded-2xl border border-border bg-card shadow-sm">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-4 font-bold [&::-webkit-details-marker]:hidden">
-            Riwayat Tahsin UMMI <ChevronHistory />
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-t-2xl bg-sky-100/80 px-4 font-bold dark:bg-sky-950/55 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white/75 text-sky-800 dark:bg-sky-900/70 dark:text-sky-100"><BookOpen className="size-5" aria-hidden /></span>
+            <span className="flex-1">Riwayat Tahsin UMMI</span>
+            <ChevronHistory />
           </summary>
           <ul className="divide-y divide-border border-t border-border px-4">
             {ummiHistory.map((entry) => (
@@ -269,8 +302,10 @@ export default async function ExtraPage({ searchParams }: {
       )}
       {period && selectedHalaqah && legacyHistory.length > 0 && (
         <details className="rounded-2xl border border-dashed border-border bg-card shadow-sm">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-4 font-bold [&::-webkit-details-marker]:hidden">
-            Arsip entri Ekstra format lama <ChevronHistory />
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-t-2xl bg-indigo-100/80 px-4 font-bold dark:bg-indigo-950/55 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-white/75 text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-100"><Archive className="size-5" aria-hidden /></span>
+            <span className="flex-1">Arsip entri Ekstra format lama</span>
+            <ChevronHistory />
           </summary>
           <ul className="divide-y divide-border border-t border-border px-4">
             {legacyHistory.map((entry) => (

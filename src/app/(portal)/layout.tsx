@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { CalendarDays, LogOut } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { PortalNav } from "@/components/portal-nav";
 import { ThemeToggle } from "@/components/theme";
@@ -11,6 +11,15 @@ import { requireProfile } from "@/features/auth/session";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireProfile();
+  const today = new Date();
+  const todayLabel = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: APP_CONFIG.timeZone,
+  }).format(today);
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: APP_CONFIG.timeZone }).format(today);
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
       <PageStatePreserver />
@@ -25,9 +34,17 @@ export default async function PortalLayout({ children }: { children: React.React
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{profile.displayName}</p>
               <p className="truncate text-xs text-muted-foreground">{roleLabel[profile.role]}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold capitalize text-muted-foreground sm:hidden">
+                <CalendarDays className="size-3" aria-hidden />
+                <time dateTime={todayIso}>{todayLabel}</time>
+              </p>
             </div>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <p className="hidden items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground sm:flex">
+              <CalendarDays className="size-4" aria-hidden />
+              <time dateTime={todayIso}>{todayLabel}</time>
+            </p>
             <ThemeToggle />
             <form action={signOut}>
               <Button variant="outline" type="submit" aria-label="Keluar" className="w-11 px-0">
