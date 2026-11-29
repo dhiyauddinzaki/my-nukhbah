@@ -159,8 +159,6 @@ model Student {
   fullName            String                   @db.VarChar(120)
   portraitPath        String?                  @db.VarChar(500)
   enrollments         Enrollment[]
-  dormAttendances     DormAttendance[]
-  prayerAttendances   PrayerAttendance[]
   dailyPresences      DormDailyPresence[]
   tahajjudAssessments DormTahajjudAssessment[]
   activityAttendances DormActivityAttendance[]
@@ -241,43 +239,10 @@ model Enrollment {
   @@index([semesterId, halaqahId])
 }
 
-enum DormSession {
-  TAHAJJUD
-  PAGI
-  SEKOLAH
-  SORE
-  KAJIAN_ADAB
-  MALAM
-}
-
-enum PrayerName {
-  SUBUH
-  DZUHUR
-  ASHAR
-  MAGHRIB
-  ISYA
-}
-
-enum PrayerStatus {
-  MUWAFIQ
-  JT
-  MF
-  ALPHA
-  IZIN
-  SAKIT
-}
-
 enum TahfidzType {
   ZIYADAH
   MURAJAAH
   JUZIYYAH
-}
-
-enum TahfidzAssessment {
-  BELUM_DINILAI
-  LANCAR
-  PERLU_ULANG
-  LULUS
 }
 
 enum TahfidzFluencyGrade {
@@ -333,16 +298,11 @@ model TahfidzEntry {
   studentId      String               @db.Uuid
   date           DateTime             @db.Date
   type           TahfidzType
-  fromSurah      String?              @db.VarChar(80)
-  fromAyat       Int?
-  toSurah        String?              @db.VarChar(80)
-  toAyat         Int?
   lineCount      Int?
   juzNumber      Int?
   fromPage       Int?
   toPage         Int?
   fluencyGrade   TahfidzFluencyGrade?
-  assessment     TahfidzAssessment    @default(BELUM_DINILAI)
   score          Int?
   note           String?              @db.VarChar(500)
   createdById    String               @db.Uuid
@@ -358,7 +318,6 @@ model TahfidzEntry {
   @@unique([semesterId, halaqahId, studentId, date, type])
   @@index([semesterId, halaqahId, date])
   @@index([studentId, date])
-  @@index([type, assessment])
 }
 
 model ExtraWeeklyEntry {
@@ -533,8 +492,6 @@ model DormJournal {
   room                Room                     @relation(fields: [semesterId, roomId], references: [semesterId, id], onDelete: Restrict)
   createdBy           Profile                  @relation("DormJournalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedBy           Profile                  @relation("DormJournalUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
-  attendances         DormAttendance[]
-  prayers             PrayerAttendance[]
   dailyPresences      DormDailyPresence[]
   tahajjudAssessments DormTahajjudAssessment[]
   activityAttendances DormActivityAttendance[]
@@ -652,28 +609,4 @@ model DormAchievement {
 
   @@index([reviewId, studentId])
   @@index([studentId, createdAt])
-}
-
-model DormAttendance {
-  journalId String      @db.Uuid
-  studentId String      @db.Uuid
-  session   DormSession
-  present   Boolean
-  journal   DormJournal @relation(fields: [journalId], references: [id], onDelete: Cascade)
-  student   Student     @relation(fields: [studentId], references: [id], onDelete: Restrict)
-
-  @@id([journalId, studentId, session])
-  @@index([studentId, session])
-}
-
-model PrayerAttendance {
-  journalId String       @db.Uuid
-  studentId String       @db.Uuid
-  prayer    PrayerName
-  status    PrayerStatus
-  journal   DormJournal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
-  student   Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
-
-  @@id([journalId, studentId, prayer])
-  @@index([studentId, prayer])
 }

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { BookOpenCheck, CalendarDays, Sparkles } from "lucide-react";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
@@ -121,8 +122,8 @@ export default async function ExtraPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-slate-950/10 sm:p-9">
-        <div className="mosque-art -z-10" aria-hidden />
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+        <MosqueHeaderScene />
         <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Program pekanan</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-4xl">Jurnal Ekstra</h1>
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-100">
@@ -150,11 +151,13 @@ export default async function ExtraPage({ searchParams }: {
                   {extraPrograms.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </label>
-              <label className="grid gap-1 text-sm font-semibold">Halaqah
-                <select name="halaqah" defaultValue={selectedHalaqah?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm" required>
-                  {halaqahs.map((halaqah) => <option key={halaqah.id} value={halaqah.id}>{halaqah.name}</option>)}
-                </select>
-              </label>
+              {program === "TAHFIZH_INTENSIF" ? (
+                <label className="grid gap-1 text-sm font-semibold">Halaqah
+                  <select name="halaqah" defaultValue={selectedHalaqah?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm" required>
+                    {halaqahs.map((halaqah) => <option key={halaqah.id} value={halaqah.id}>{halaqah.name}</option>)}
+                  </select>
+                </label>
+              ) : <input type="hidden" name="halaqah" value={selectedHalaqah?.id ?? ""} />}
               <label className="grid gap-1 text-sm font-semibold">Pekan
                 <input type="week" name="week" defaultValue={(() => {
                   const thursday = new Date(selectedWeekStart);
@@ -190,6 +193,7 @@ export default async function ExtraPage({ searchParams }: {
                 id: entry.id,
                 studentId: entry.studentId,
                 type: entry.type,
+                updatedAt: entry.updatedAt,
                 pagesCompleted: entry.pagesCompleted,
                 juzNumber: entry.juzNumber,
                 fromPage: entry.fromPage,
@@ -206,12 +210,15 @@ export default async function ExtraPage({ searchParams }: {
             <UmmiForm
               key={`${selectedHalaqah.id}:${weekStartDate}`}
               groupId={selectedHalaqah.id}
+              halaqahs={halaqahs.map(({ id, name }) => ({ id, name }))}
+              selectedHalaqahId={selectedHalaqah.id}
               weekStartDate={weekStartDate}
               students={students}
               entries={ummiEntries.map((entry) => ({
                 id: entry.id,
                 studentId: entry.studentId,
                 type: entry.type,
+                updatedAt: entry.updatedAt,
                 stage: entry.stage,
                 fromPage: entry.fromPage,
                 toPage: entry.toPage,

@@ -11,7 +11,7 @@ export function PortfolioMediaForm({
   targetId,
   label,
 }: {
-  kind: "studentPortrait" | "profileSignature" | "activityPhoto";
+  kind: "studentPortrait" | "profileSignature";
   targetId: string;
   label: string;
 }) {

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Award, BookOpenCheck, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, Share2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { canAccess } from "@/features/auth/permissions";
@@ -92,6 +93,10 @@ export default async function AsramaPage({ searchParams }: {
           include: {
             supervisor: { select: { displayName: true } },
             _count: { select: { enrollments: true } },
+            enrollments: {
+              include: { student: { select: { id: true, nis: true, fullName: true } } },
+              orderBy: { student: { fullName: "asc" } },
+            },
             dormJournals: {
               where: { date: dailyDate },
               select: {
@@ -232,7 +237,8 @@ export default async function AsramaPage({ searchParams }: {
             teacher: { select: { displayName: true } },
             enrollments: {
               where: { studentId: { notIn: intensiveStudentIds } },
-              select: { studentId: true },
+              select: { studentId: true, student: { select: { id: true, nis: true, fullName: true } } },
+              orderBy: { student: { fullName: "asc" } },
             },
           },
           orderBy: { name: "asc" },
@@ -243,7 +249,14 @@ export default async function AsramaPage({ searchParams }: {
             program: "TAHFIZH_INTENSIF",
             ...(profile.role === "MUSYRIF" ? { teacherId: profile.id } : {}),
           },
-          include: { _count: { select: { members: true } }, members: { select: { studentId: true } }, teacher: { select: { displayName: true } } },
+          include: {
+            _count: { select: { members: true } },
+            members: {
+              include: { student: { select: { id: true, nis: true, fullName: true } } },
+              orderBy: { student: { fullName: "asc" } },
+            },
+            teacher: { select: { displayName: true } },
+          },
           orderBy: { name: "asc" },
         }),
         db.extraHalaqah.findMany({
@@ -262,6 +275,69 @@ export default async function AsramaPage({ searchParams }: {
   const ummiGroupIds = ummiGroups.map(({ id }) => id);
   const intensiveRosterIds = intensiveGroups.flatMap((group) => group.members.map(({ studentId }) => studentId));
   const ummiRosterIds = ummiGroups.flatMap((group) => group.members.map(({ studentId }) => studentId));
+  const [semesterPresenceJournals, semesterAdabReviews, semesterRegularEntries, semesterIntensiveEntries] = period
+    ? await Promise.all([
+        rooms.length
+          ? db.dormJournal.findMany({
+              where: {
+                semesterId: period.id,
+                roomId: { in: rooms.map(({ id }) => id) },
+                date: { gte: period.startDate, lte: period.endDate },
+                presenceSubmittedAt: { not: null },
+              },
+              select: {
+                roomId: true,
+                dailyPresences: { select: { studentId: true, status: true } },
+              },
+            })
+          : Promise.resolve([]),
+        rooms.length
+          ? db.dormWeeklyReview.findMany({
+              where: {
+                semesterId: period.id,
+                roomId: { in: rooms.map(({ id }) => id) },
+                weekStartDate: { gte: getWeekStart(period.startDate), lte: period.endDate },
+                adabSubmittedAt: { not: null },
+              },
+              select: {
+                roomId: true,
+                adabScores: {
+                  select: {
+                    studentId: true,
+                    haqLinafsih: true,
+                    haqLisyaikhih: true,
+                    haqLizamilih: true,
+                    haqLilMakan: true,
+                    haqLilKitab: true,
+                    haqLilIlm: true,
+                  },
+                },
+              },
+            })
+          : Promise.resolve([]),
+        regularGroupIds.length
+          ? db.tahfidzEntry.findMany({
+              where: {
+                semesterId: period.id,
+                date: { gte: period.startDate, lte: period.endDate },
+                halaqahId: { in: regularGroupIds },
+                studentId: { notIn: intensiveStudentIds },
+              },
+              select: { halaqahId: true, studentId: true, type: true, fromPage: true, toPage: true },
+            })
+          : Promise.resolve([]),
+        intensiveGroupIds.length
+          ? db.tahfizhIntensiveEntry.findMany({
+              where: {
+                semesterId: period.id,
+                weekStartDate: { gte: getWeekStart(period.startDate), lte: period.endDate },
+                groupId: { in: intensiveGroupIds },
+              },
+              select: { groupId: true, studentId: true, weekStartDate: true, type: true, pagesCompleted: true, isMurajaahWeek: true },
+            })
+          : Promise.resolve([]),
+      ])
+    : [[], [], [], []];
   const [regularEntries, intensiveEntries, ummiEntries] = period
     ? await Promise.all([
         regularGroupIds.length
@@ -299,6 +375,66 @@ export default async function AsramaPage({ searchParams }: {
           : Promise.resolve([]),
       ])
     : [[], [], []];
+
+  type StudentRoomProgress = {
+    present: number;
+    inputCount: number;
+    adabTotal: number;
+    adabCount: number;
+  };
+  const roomProgress = new Map<string, Map<string, StudentRoomProgress>>(
+    rooms.map((room) => [room.id, new Map<string, StudentRoomProgress>()]),
+  );
+  const getRoomStudentProgress = (roomId: string, studentId: string) => {
+    const students = roomProgress.get(roomId);
+    if (!students) return null;
+    let stats = students.get(studentId);
+    if (!stats) {
+      stats = { present: 0, inputCount: 0, adabTotal: 0, adabCount: 0 };
+      students.set(studentId, stats);
+    }
+    return stats;
+  };
+  for (const journal of semesterPresenceJournals) {
+    for (const presence of journal.dailyPresences) {
+      const stats = getRoomStudentProgress(journal.roomId, presence.studentId);
+      if (!stats) continue;
+      stats.inputCount += 1;
+      if (presence.status === "H") stats.present += 1;
+    }
+  }
+  for (const review of semesterAdabReviews) {
+    for (const score of review.adabScores) {
+      const stats = getRoomStudentProgress(review.roomId, score.studentId);
+      if (!stats) continue;
+      stats.adabTotal += score.haqLinafsih + score.haqLisyaikhih + score.haqLizamilih
+        + score.haqLilMakan + score.haqLilKitab + score.haqLilIlm;
+      stats.adabCount += 6;
+    }
+  }
+  const regularSemesterProgress = new Map<string, { pages: number; murajaahCount: number }>();
+  for (const entry of semesterRegularEntries) {
+    const key = `${entry.halaqahId}:${entry.studentId}`;
+    const stats = regularSemesterProgress.get(key) ?? { pages: 0, murajaahCount: 0 };
+    if (entry.type === "ZIYADAH" && entry.fromPage !== null && entry.toPage !== null) {
+      stats.pages += Math.max(0, entry.toPage - entry.fromPage + 1);
+    }
+    if (entry.type === "MURAJAAH") stats.murajaahCount += 1;
+    regularSemesterProgress.set(key, stats);
+  }
+  const intensiveSemesterProgress = new Map<string, { pages: number; murajaahWeeks: Set<string> }>();
+  for (const entry of semesterIntensiveEntries) {
+    const key = `${entry.groupId}:${entry.studentId}`;
+    const stats = intensiveSemesterProgress.get(key) ?? { pages: 0, murajaahWeeks: new Set<string>() };
+    if (entry.type === "ZIYADAH" && entry.isMurajaahWeek) {
+      stats.murajaahWeeks.add(entry.weekStartDate.toISOString().slice(0, 10));
+    } else if (entry.type === "ZIYADAH") {
+      stats.pages += entry.pagesCompleted ?? 0;
+    } else if (entry.type === "MURAJAAH") {
+      stats.murajaahWeeks.add(entry.weekStartDate.toISOString().slice(0, 10));
+    }
+    intensiveSemesterProgress.set(key, stats);
+  }
 
   const reportRooms = rooms.filter((room) => room._count.enrollments > 0);
   const dailyDone = reportRooms.reduce((sum, room) => {
@@ -409,8 +545,8 @@ export default async function AsramaPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-slate-950/10 sm:p-10">
-        <div className="mosque-art -z-10" aria-hidden />
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
+        <MosqueHeaderScene />
         <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Rekap Asrama</h1>
         <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">
@@ -622,6 +758,124 @@ export default async function AsramaPage({ searchParams }: {
                 );
               })}
             </div>
+          </div>
+        </section>
+      )}
+
+      {period && (
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <header className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-100">
+              <Sparkles className="size-5" aria-hidden />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold">Akumulasi perkembangan semester</h2>
+              <p className="text-sm text-muted-foreground">
+                Data tersimpan selama {semesterLabel[period.name]} · target ziyadah {APP_CONFIG.intensiveSemesterTargetPages} halaman.
+              </p>
+            </div>
+          </header>
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <section className="space-y-3 rounded-xl border border-teal-900/10 bg-teal-50/30 p-3 dark:bg-teal-950/10 sm:p-4">
+              <h3 className="font-bold">Halaqah Tahfizh reguler</h3>
+              {regularHalaqahs.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Belum ada halaqah reguler dalam cakupan.</p>
+              ) : regularHalaqahs.map((group) => (
+                <div key={group.id} className="rounded-lg border border-border bg-card p-3">
+                  <p className="mb-2 text-sm font-bold">{group.name}</p>
+                  {group.enrollments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Belum ada santri.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {group.enrollments.map(({ student }) => {
+                        const stats = regularSemesterProgress.get(`${group.id}:${student.id}`)
+                          ?? { pages: 0, murajaahCount: 0 };
+                        return (
+                          <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                            <span className="min-w-0 flex-1 truncate font-medium">{student.fullName}</span>
+                            <span className="shrink-0 text-right tabular-nums">
+                              <strong>{stats.pages}/{APP_CONFIG.intensiveSemesterTargetPages}</strong>
+                              <span className="text-xs text-muted-foreground"> · {stats.murajaahCount}x murajaah</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-amber-900/10 bg-amber-50/30 p-3 dark:bg-amber-950/10 sm:p-4">
+              <h3 className="font-bold">Tahfizh Intensif Nukhbatul Huffazh</h3>
+              {intensiveGroups.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Belum ada halaqah intensif dalam cakupan.</p>
+              ) : intensiveGroups.map((group) => (
+                <div key={group.id} className="rounded-lg border border-border bg-card p-3">
+                  <p className="mb-2 text-sm font-bold">{group.name}</p>
+                  {group.members.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Belum ada santri.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {group.members.map(({ studentId, student }) => {
+                        const stats = intensiveSemesterProgress.get(`${group.id}:${studentId}`)
+                          ?? { pages: 0, murajaahWeeks: new Set<string>() };
+                        return (
+                          <li key={studentId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                            <span className="min-w-0 flex-1 truncate font-medium">{student.fullName}</span>
+                            <span className="shrink-0 text-right tabular-nums">
+                              <strong>{stats.pages}/{APP_CONFIG.intensiveSemesterTargetPages}</strong>
+                              <span className="text-xs text-muted-foreground"> · {stats.murajaahWeeks.size}x murajaah</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-sky-900/10 bg-sky-50/30 p-3 dark:bg-sky-950/10 xl:col-span-2 sm:p-4">
+              <div>
+                <h3 className="font-bold">Kamar asrama</h3>
+                <p className="text-xs text-muted-foreground">Kehadiran: hadir / jumlah input · Adab: rata-rata Huquq Sittah dari 6 hak.</p>
+              </div>
+              {rooms.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Belum ada kamar dalam cakupan.</p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {rooms.map((room) => (
+                    <div key={room.id} className="rounded-lg border border-border bg-card p-3">
+                      <p className="mb-2 text-sm font-bold">{room.name}</p>
+                      {room.enrollments.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Belum ada santri.</p>
+                      ) : (
+                        <ul className="divide-y divide-border">
+                          {room.enrollments.map(({ student }) => {
+                            const stats = roomProgress.get(room.id)?.get(student.id);
+                            const adabAverage = stats?.adabCount
+                              ? Number((stats.adabTotal / stats.adabCount).toFixed(1))
+                              : null;
+                            return (
+                              <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                                <span className="min-w-0 flex-1 truncate font-medium">{student.fullName}</span>
+                                <span className="shrink-0 text-right tabular-nums">
+                                  <strong>{stats?.present ?? 0}/{stats?.inputCount ?? 0}</strong>
+                                  <span className="text-xs text-muted-foreground"> · </span>
+                                  <strong>{adabAverage ?? "—"}/10</strong>
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         </section>
       )}

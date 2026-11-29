@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 
 export type PortfolioMediaState = { ok: boolean; message: string };
 const assetSchema = z.object({
-  kind: z.enum(["studentPortrait", "profileSignature", "activityPhoto"]),
+  kind: z.enum(["studentPortrait", "profileSignature"]),
   targetId: z.uuid(),
 });
 const acceptedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -32,25 +32,21 @@ export async function uploadPortfolioMedia(
 
   const target = parsed.data.kind === "studentPortrait"
     ? await db.student.findUnique({ where: { id: parsed.data.targetId }, select: { id: true } })
-    : parsed.data.kind === "profileSignature"
-      ? await db.profile.findFirst({
-        where: {
-          id: parsed.data.targetId,
-          isActive: true,
-          role: { in: ["MUSYRIF", "KEPALA_ASRAMA"] },
-        },
-        select: { id: true },
-      })
-      : await db.room.findUnique({ where: { id: parsed.data.targetId }, select: { id: true } });
+    : await db.profile.findFirst({
+      where: {
+        id: parsed.data.targetId,
+        isActive: true,
+        role: { in: ["MUSYRIF", "KEPALA_ASRAMA"] },
+      },
+      select: { id: true },
+    });
   if (!target) return { ok: false, message: "Data santri atau staf tidak ditemukan / tidak aktif." };
 
   const storage = getSupabaseAdminClient();
   if (!storage) return { ok: false, message: "Penyimpanan media belum dikonfigurasi di server." };
   const path = parsed.data.kind === "studentPortrait"
     ? `portfolio/students/${target.id}/portrait`
-    : parsed.data.kind === "profileSignature"
-      ? `portfolio/signatures/${target.id}/signature`
-      : `activities/${target.id}/${crypto.randomUUID()}`;
+    : `portfolio/signatures/${target.id}/signature`;
   const { error: uploadError } = await storage.storage.from("mutabaah").upload(path, file, {
     upsert: true,
     contentType: file.type,

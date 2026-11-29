@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BarChart3, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, House, Sparkles, Users } from "lucide-react";
 import { BarReport, PieReport } from "@/features/reports/report-charts";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { APP_CONFIG } from "@/config/constants";
 import { semesterLabel } from "@/features/academic/period";
 import { canAccess } from "@/features/auth/permissions";
@@ -143,8 +144,8 @@ export default async function RekapAdminPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-slate-950/10 sm:p-9">
-        <div className="mosque-art -z-10" aria-hidden />
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+        <MosqueHeaderScene />
         <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Rekap terpadu</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Rekap & Grafik</h1>
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-100"><CalendarDays className="size-4" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada periode"}</p>

@@ -13,16 +13,11 @@ const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const entrySchema = z.object({
   studentId: uuid,
   clear: z.boolean(),
-  fromSurah: z.string().trim().max(80).optional(),
-  fromAyat: z.number().int().min(1).optional(),
-  toSurah: z.string().trim().max(80).optional(),
-  toAyat: z.number().int().min(1).optional(),
   lineCount: z.number().int().min(1).optional(),
   juzNumber: z.number().int().min(1).max(30).optional(),
   fromPage: z.number().int().min(1).optional(),
   toPage: z.number().int().min(1).optional(),
   fluencyGrade: z.enum(["A", "B", "C", "D"]).optional(),
-  assessment: z.enum(["BELUM_DINILAI", "LANCAR", "PERLU_ULANG", "LULUS"]).default("BELUM_DINILAI"),
   score: z.number().int().min(0).max(100).optional(),
   note: z.string().trim().max(500).optional(),
 });
@@ -108,9 +103,6 @@ export async function saveTahfidzEntries(formData: FormData): Promise<{ ok: bool
       if (entry.toPage < entry.fromPage) {
         throw new InputError("Halaman akhir harus sama dengan atau lebih besar dari halaman awal.");
       }
-      if (entry.assessment === "PERLU_ULANG" && !entry.note) {
-        throw new InputError("Keterangan wajib diisi untuk penilaian Perlu Ulang.");
-      }
     }
 
     const data = payload.entries.filter((entry) => !entry.clear).map((entry) => ({
@@ -120,16 +112,11 @@ export async function saveTahfidzEntries(formData: FormData): Promise<{ ok: bool
       studentId: entry.studentId,
       date,
       type: payload.type,
-      fromSurah: entry.fromSurah || null,
-      fromAyat: entry.fromAyat ?? null,
-      toSurah: entry.toSurah || null,
-      toAyat: entry.toAyat ?? null,
       lineCount: entry.lineCount ?? null,
       juzNumber: entry.juzNumber!,
       fromPage: entry.fromPage!,
       toPage: entry.toPage!,
       fluencyGrade: entry.fluencyGrade!,
-      assessment: entry.assessment,
       score: entry.score ?? null,
       note: entry.note || null,
       createdById: profile.id,

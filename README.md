@@ -58,6 +58,7 @@ pnpm dev
 ```
 
 Buka [http://localhost:3000](http://localhost:3000), lalu gunakan email dan kata sandi akun Supabase tadi. Di Windows PowerShell, salin berkas env dengan `Copy-Item .env.example .env`.
+Migrasi `20261129192000_remove_unused_tahfidz_and_attendance_models` menghapus tabel legacy kehadiran/prayer serta kolom posisi/penilaian Tahfizh yang tidak dipakai; cadangkan database sebelum menerapkannya pada proyek yang berisi data.
 
 | Variabel | Isi |
 | --- | --- |
@@ -140,12 +141,14 @@ Admin bisa menyiapkan periode berikutnya dan melihat periode lain melalui filter
 - **Akses input**: Admin dan Murabbi dapat mengisi jurnal dari menu **Pembinaan**. Murabbi hanya dapat menyimpan data untuk kamar yang ditugaskan pada semester aktif.
 - **Kehadiran utama**: setiap santri dicatat sebagai Hadir (H), Sakit/UKP (S), Izin (I), atau Alpa (A). Keterangan opsional. Status menjadi nilai awal Pendampingan Pagi/Sore/Malam, dan masih dapat diubah pada masing-masing kartu.
 - **Kriteria harian**: Tahajjud (Ya/Tidak), Pendampingan Pagi, Sore, dan Malam (H/S/I/A). Tiap kartu disimpan secara terpisah; persentase laporan harian dihitung dari empat kartu kegiatan.
+- **Status terkirim**: bagian yang sudah disimpan menampilkan centang hijau dan waktu pengiriman; pilihan kehadiran hanya menampilkan kode H/S/I/A.
 - **Foto**: setiap kartu kegiatan menerima satu foto, termasuk Tahajjud. Input foto mendukung pemilih file/kamera pada perangkat yang mendukung dan penghapusan foto tersimpan. Foto disimpan pada bucket Supabase Storage `mutabaah`; pastikan bucket dan policy Storage tersedia. Kepala Asrama/Admin dapat melihat foto pada **Asrama → Rincian hasil input** melalui URL sementara; tambahkan `SUPABASE_SERVICE_ROLE_KEY` di environment server untuk mengaktifkan preview foto.
 - **Kriteria pekanan**: penilaian Huquq Sittah Senin–Minggu (enam nilai 1–10; nilai di bawah 8 wajib memiliki keterangan), serta entri pelanggaran dengan total poin otomatis dihitung dari pengulangan × poin per kejadian.
 - **Prestasi**: Murabbi/Admin mencatat apresiasi atau prestasi santri melalui form pekanan di **Pembinaan**.
 - **Pemeriksaan hasil**: Admin dan Kepala Asrama membuka **Asrama → Rincian hasil input**, memilih kamar, tanggal, dan pekan untuk melihat seluruh status kehadiran, Tahajjud, status pendampingan, foto, nilai dan catatan Huquq Sittah, prestasi, serta pelanggaran. Tampilan mengambil data terbaru saat dimuat dan diperbarui otomatis tiap 15 detik.
 - **Notifikasi kelengkapan**: di bagian atas rekap Asrama, Admin/Kepala Asrama melihat kamar dan kriteria yang masih ditunggu untuk tanggal/pekan terpilih. Kehadiran, kegiatan, foto, Huquq Sittah, pelanggaran, serta status pemeriksaan prestasi dicek terpisah. Prestasi dapat ditandai sudah diperiksa meskipun tidak ada catatan, sehingga tidak muncul sebagai kekurangan berulang.
 - **Rekap**: Admin dan Kepala Asrama dapat membuka **Daftar Izin** dan rekap pelanggaran pekanan dari menu **Asrama**. Portfolio tetap mengikuti ringkasan yang saat ini tersedia untuk role yang memang mendapat akses.
+- **Akumulasi semester**: halaman Asrama merangkum halaman Ziyadah dan frekuensi Murajaah per santri pada halaqah reguler/intensif, serta kehadiran dan rata-rata Huquq Sittah per kamar.
 - **Periode**: jurnal dan penilaian terikat ke tahun ajaran/semester aktif. Input harian dibatasi rentang semester; penilaian pekanan menggunakan pekan yang beririsan dengan semester aktif.
 - **Wali Santri**: portfolio wali hanya menampilkan santri yang relasinya diaktifkan Admin; aplikasi tidak menebak atau membuka data santri tanpa relasi tersebut.
 
@@ -256,7 +259,7 @@ Tahap 4 mengimplementasikan jurnal Al-Quran, Tahap 5 mencatat Tahfizh Intensif d
 
 ## Pusat Data Admin
 
-- **Pusat Data Media** mengelompokkan foto santri, foto kegiatan pendampingan, dan tanda tangan Murabbi/Muhaffizh/Kepala Asrama dalam satu bucket privat.
+- **Pusat Data Media** mengelompokkan foto santri dan tanda tangan Murabbi/Muhaffizh/Kepala Asrama dalam satu bucket privat.
 - Tanda tangan ditampilkan sebagai daftar nama ringkas; pengguna membuka **Ubah** untuk memperluas form gambar.
-- Daftar santri mendukung pencarian, pengurutan, dan filter kelas/kamar/halaqah. Setiap identitas, foto, dan penempatan memakai tombol ringkas **Ubah**.
+- Daftar santri mendukung pencarian, pengurutan, dan filter kelas/kamar/halaqah. Setiap santri ditampilkan satu baris; ikon edit membuka form identitas, foto, dan penempatan yang ringkas.
 - Navigasi filter dan pergantian halaman mempertahankan posisi scroll halaman agar daftar dengan jumlah baris besar tetap nyaman digunakan.

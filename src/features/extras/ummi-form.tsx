@@ -4,9 +4,11 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, Check, ChevronDown, ClipboardCheck, CopyCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SubmissionStatus } from "@/components/ui/submission-status";
 import { fluencyGrades } from "@/features/tahfidz/constants";
 import { ummiEntryTypes, ummiLevels } from "./constants";
 import { saveUmmiWeeklyEntries } from "./program-actions";
+import { getIsoWeekValue } from "./week";
 
 type UmmiType = (typeof ummiEntryTypes)[number]["value"];
 type Stage = (typeof ummiLevels)[number]["value"];
@@ -16,6 +18,7 @@ type Entry = {
   id: string;
   studentId: string;
   type: UmmiType;
+  updatedAt: Date;
   stage: Stage | null;
   fromPage: number | null;
   toPage: number | null;
@@ -67,8 +70,10 @@ function GradeButtons({ value, onChange, label }: {
   );
 }
 
-export function UmmiForm({ groupId, weekStartDate, students, entries }: {
+export function UmmiForm({ groupId, halaqahs, selectedHalaqahId, weekStartDate, students, entries }: {
   groupId: string;
+  halaqahs: { id: string; name: string }[];
+  selectedHalaqahId: string;
   weekStartDate: string;
   students: Student[];
   entries: Entry[];
@@ -191,6 +196,18 @@ export function UmmiForm({ groupId, weekStartDate, students, entries }: {
       </header>
 
       <div className="space-y-4 p-4 sm:p-5">
+        <form action="/ekstra" method="get" className="grid gap-3 rounded-xl border border-sky-900/10 bg-sky-50/50 p-3 dark:bg-sky-950/15 sm:grid-cols-[1fr_auto] sm:items-end">
+          <input type="hidden" name="program" value="TAHSIN_UMMI" />
+          <input type="hidden" name="week" value={getIsoWeekValue(new Date(`${weekStartDate}T00:00:00.000Z`))} />
+          <label className="grid gap-1 text-sm font-semibold">
+            Halaqah Tahsin UMMI
+            <select name="halaqah" defaultValue={selectedHalaqahId} className={fieldClass}>
+              {halaqahs.map((halaqah) => <option key={halaqah.id} value={halaqah.id}>{halaqah.name}</option>)}
+            </select>
+          </label>
+          <Button type="submit" variant="outline">Tampilkan halaqah</Button>
+        </form>
+
         <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Kriteria Tahsin UMMI">
           {ummiEntryTypes.map((item) => {
             const active = item.value === type;
@@ -234,7 +251,8 @@ export function UmmiForm({ groupId, weekStartDate, students, entries }: {
             <div className="space-y-2">
               {students.map((student, index) => {
                 const row = values[student.id] ?? emptyRow();
-                const saved = entries.some((entry) => entry.studentId === student.id && entry.type === type);
+                const savedEntry = entries.find((entry) => entry.studentId === student.id && entry.type === type);
+                const saved = !!savedEntry;
                 const needsNote = type === "LEARNING" && row.grade !== "" && row.grade !== "A";
                 return (
                   <details key={student.id} data-student-id={student.id} className={`group overflow-hidden rounded-xl border bg-card ${row.clear ? "border-dashed border-muted-foreground/50 opacity-70" : saved ? "border-sky-300 dark:border-sky-800" : "border-border"}`}>
@@ -247,7 +265,9 @@ export function UmmiForm({ groupId, weekStartDate, students, entries }: {
                           {row.stage ? ` · ${ummiLevels.find((level) => level.value === row.stage)?.label ?? row.stage}` : ""}
                         </span>
                       </span>
-                      <span className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold"><span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span></span>
+                      {savedEntry
+                        ? <SubmissionStatus savedAt={savedEntry.updatedAt} />
+                        : <span className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold"><span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span></span>}
                       <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
                     <div className="grid gap-3 border-t border-border bg-muted/25 p-3 sm:grid-cols-2 lg:grid-cols-3">

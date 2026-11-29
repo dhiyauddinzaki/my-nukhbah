@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, Check, ChevronDown, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SubmissionStatus } from "@/components/ui/submission-status";
 import { APP_CONFIG } from "@/config/constants";
 import { fluencyGrades, tahfidzTypes } from "./constants";
 import { saveTahfidzEntries } from "./actions";
@@ -12,12 +13,12 @@ type Student = { id: string; nis: string; fullName: string };
 type Entry = {
   studentId: string;
   type: string;
+  updatedAt: Date;
   lineCount: number | null;
   juzNumber: number | null;
   fromPage: number | null;
   toPage: number | null;
   fluencyGrade: string | null;
-  assessment: string;
   score: number | null;
   note: string | null;
 };
@@ -227,7 +228,6 @@ export function TahfidzForm({
                   toPage: value.toPage === "" ? undefined : Number(value.toPage),
                   lineCount: activeType === "ZIYADAH" && value.lineCount !== "" ? Number(value.lineCount) : undefined,
                   fluencyGrade: value.fluencyGrade || undefined,
-                  assessment: "BELUM_DINILAI",
                   score: activeType === "JUZIYYAH" && value.score !== "" ? Number(value.score) : undefined,
                   note: String(value.note ?? "") || undefined,
                 };
@@ -249,7 +249,8 @@ export function TahfidzForm({
             <div className="space-y-2">
               {students.map((student, index) => {
                 const value = formValues[student.id];
-                const saved = entries.some((entry) => entry.studentId === student.id && entry.type === activeType);
+                const savedEntry = entries.find((entry) => entry.studentId === student.id && entry.type === activeType);
+                const saved = !!savedEntry;
                 const cleared = clearedStudents.has(student.id);
                 const currentGrade = String(value?.fluencyGrade ?? "");
                 return (
@@ -260,9 +261,9 @@ export function TahfidzForm({
                         <span className="block truncate font-bold">{student.fullName}</span>
                         <span className="block text-xs text-muted-foreground">{cleared ? "Akan dikosongkan" : saved ? "Tersimpan · bisa ditimpa" : `NIS ${student.nis}`}</span>
                       </span>
-                      <span className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground">
-                        <span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span>
-                      </span>
+                      {savedEntry
+                        ? <SubmissionStatus savedAt={savedEntry.updatedAt} />
+                        : <span className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground"><span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span></span>}
                       <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
                     {cleared ? (

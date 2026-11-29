@@ -89,10 +89,12 @@ const styles = StyleSheet.create({
   summaryText: { fontSize: 7.5, lineHeight: 1.4 },
   signatureArea: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginTop: 12 },
   signer: { width: "31%", minHeight: 90, padding: 8, border: `1 solid ${colors.border}`, borderRadius: 9, alignItems: "center" },
+  signatureOverlap: { position: "relative", width: "100%", height: 66, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  signatureText: { position: "relative", alignItems: "center" },
   signerRole: { fontSize: 7, color: colors.muted, textAlign: "center" },
-  signerName: { fontSize: 8, fontWeight: 700, marginTop: 3, textAlign: "center" },
-  signature: { width: 70, height: 34, objectFit: "contain", marginTop: 5 },
-  signatureLine: { width: 70, height: 34, borderBottom: `1 solid ${colors.border}`, marginTop: 5 },
+  signerName: { fontSize: 8, fontWeight: 700, marginTop: 16, textAlign: "center" },
+  signature: { position: "absolute", top: 0, left: 0, width: "100%", height: 66, objectFit: "contain", opacity: 0.8 },
+  signatureLine: { position: "absolute", left: 0, bottom: 3, width: "100%", height: 56, borderBottom: `1 solid ${colors.border}` },
 });
 
 function Section({ badge, title, caption, children }: {
@@ -234,11 +236,15 @@ function PortfolioDocument({ data }: { data: PortfolioPdfData }) {
         <View style={styles.signatureArea}>
           {data.signers.map((signer) => (
             <View key={`${signer.role}-${signer.name}`} style={styles.signer}>
-              <Text style={styles.signerRole}>{signer.role}</Text>
-              {signer.signatureUrl
-                ? <Image src={signer.signatureUrl} style={styles.signature} />
-                : <View style={styles.signatureLine} />}
-              <Text style={styles.signerName}>{signer.name}</Text>
+              <View style={styles.signatureOverlap}>
+                {signer.signatureUrl
+                  ? <Image src={signer.signatureUrl} style={styles.signature} />
+                  : <View style={styles.signatureLine} />}
+                <View style={styles.signatureText}>
+                  <Text style={styles.signerRole}>{signer.role}</Text>
+                  <Text style={styles.signerName}>{signer.name}</Text>
+                </View>
+              </View>
             </View>
           ))}
         </View>

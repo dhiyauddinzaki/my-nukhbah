@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, Construction } from "lucide-react";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Button } from "@/components/ui/button";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { APP_CONFIG } from "@/config/constants";
@@ -32,8 +33,8 @@ export default async function SectionPage({ params, searchParams }: {
   return (
     <>
       {keluar === "gagal" && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-4 text-sm">Sesi belum berhasil ditutup. Coba keluar kembali.</p>}
-      <section className="mosque-panel relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-slate-950/10 sm:p-10">
-        <div className="mosque-art -z-10" aria-hidden />
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
+        <MosqueHeaderScene />
         <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
         <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">{sections[active].title}</h1>
         <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">

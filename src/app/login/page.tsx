@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme";
 import { APP_CONFIG } from "@/config/constants";
@@ -17,9 +18,9 @@ export default async function LoginPage({ searchParams }: {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-6xl items-center px-4 py-6 sm:p-8">
-      <div className="grid w-full overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-slate-950/5 md:grid-cols-[1fr_1.05fr]">
+      <div className="grid w-full overflow-hidden rounded-3xl border border-border bg-card shadow-xl md:grid-cols-[1fr_1.05fr]">
         <section className="mosque-panel relative isolate flex min-h-52 flex-col justify-between gap-8 overflow-hidden px-6 py-7 text-white sm:px-10 md:min-h-[580px] md:py-12">
-          <div className="mosque-art -z-10" aria-hidden />
+          <MosqueHeaderScene />
           <div className="flex items-center gap-3">
             <span className="rounded-xl bg-white/90 p-1"><Logo /></span>
             <span className="text-lg font-bold">{APP_CONFIG.name}</span>

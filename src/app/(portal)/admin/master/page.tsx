@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { Camera, Filter, ImagePlus, PenLine, Search, SlidersHorizontal, UsersRound } from "lucide-react";
+import { Filter, ImagePlus, PenLine, Pencil, Search, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Hidden, Select, card } from "@/features/academic/master-fields";
 import { MasterForm } from "@/features/academic/master-form";
@@ -181,7 +181,7 @@ export default async function MasterPage({ searchParams }: {
           <div>
             <h2 className="flex items-center gap-2 text-xl font-bold"><ImagePlus className="size-5 text-teal-700" />Pusat Data Media</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Kelola foto santri, foto kegiatan pendampingan, dan tanda tangan dalam penyimpanan privat. Format JPG, PNG, atau WebP, maksimal 5 MB.
+              Kelola foto santri dan tanda tangan dalam penyimpanan privat. Format JPG, PNG, atau WebP, maksimal 5 MB.
             </p>
           </div>
           {signers.length === 0 ? (
@@ -205,22 +205,6 @@ export default async function MasterPage({ searchParams }: {
                 </details>
               ))}
             </div>
-          )}
-          {semesterId && rooms.length > 0 && (
-            <details className="rounded-xl border border-border p-3">
-              <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
-                <Camera className="size-4 text-sky-700" />Foto kegiatan pendampingan
-                <span className="ml-auto text-xs font-normal text-muted-foreground">Ubah</span>
-              </summary>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {rooms.map((room) => (
-                  <div key={room.id} className="rounded-lg border border-border p-2">
-                    <p className="mb-2 text-xs font-bold">Kamar {room.name}</p>
-                    <PortfolioMediaForm kind="activityPhoto" targetId={room.id} label="Foto kegiatan" />
-                  </div>
-                ))}
-              </div>
-            </details>
           )}
         </section>
         <section className={card}>
@@ -370,31 +354,30 @@ export default async function MasterPage({ searchParams }: {
             const assignment = student.enrollments[0];
             const extraAssignment = student.extraAssignments[0];
             return (
-              <li key={student.id} className="space-y-2 py-4">
-                <p className="font-semibold">{student.fullName}</p>
-                <p className="text-sm text-muted-foreground">NIS {student.nis}{assignment
-                  ? ` · Kelas ${assignment.classroom?.name ?? "—"} · Kamar ${assignment.room?.name ?? "—"} · Halaqah ${assignment.halaqah?.name ?? "—"}`
-                  : " · Belum ada penempatan"}{extraAssignment ? ` · Ekstra ${extraAssignment.group.name}` : ""}</p>
-                {(editable || !semesterId) && (
-                  <details>
-                    <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah identitas</summary>
-                    <StudentForm student={student} />
-                  </details>
-                )}
-                <details>
-                  <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">
-                    Foto · {student.portraitPath ? "ada" : "belum"}
+              <li key={student.id} className="py-1">
+                <details className="group">
+                  <summary aria-label={`Ubah data ${student.fullName}`} className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{student.fullName}</span>
+                    <span className="hidden max-w-[55%] truncate text-xs text-muted-foreground sm:block">
+                      NIS {student.nis}{assignment
+                        ? ` · ${assignment.classroom?.name ?? "—"} · ${assignment.room?.name ?? "—"} · ${assignment.halaqah?.name ?? "—"}`
+                        : " · Belum ada penempatan"}{extraAssignment ? ` · Ekstra ${extraAssignment.group.name}` : ""}
+                    </span>
+                    {(editable || !semesterId) && <Pencil className="size-4 shrink-0 text-teal-700" aria-hidden />}
                   </summary>
-                  <div className="pt-2">
-                    <PortfolioMediaForm kind="studentPortrait" targetId={student.id} label="Foto santri" />
-                  </div>
+                  {(editable || !semesterId) && (
+                    <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2">
+                      <StudentForm student={student} />
+                      {semesterId && editable && (
+                        <AssignmentForm studentId={student.id} {...{ semesterId, assignment, classrooms, rooms, halaqahs }} />
+                      )}
+                      <div className="rounded-lg border border-border bg-card p-3">
+                        <p className="mb-2 text-xs font-semibold text-muted-foreground">Foto santri · {student.portraitPath ? "tersedia" : "belum diunggah"}</p>
+                        <PortfolioMediaForm kind="studentPortrait" targetId={student.id} label="Pilih foto" />
+                      </div>
+                    </div>
+                  )}
                 </details>
-                {semesterId && editable && (
-                  <details>
-                    <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah penempatan</summary>
-                    <AssignmentForm studentId={student.id} {...{ semesterId, assignment, classrooms, rooms, halaqahs }} />
-                  </details>
-                )}
               </li>
             );
           })}

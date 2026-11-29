@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import {
   Award,
   BookOpenCheck,
@@ -408,8 +409,8 @@ export default async function MutamayyizunPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-slate-950/10 sm:p-9">
-        <div className="mosque-art -z-10" aria-hidden />
+      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+        <MosqueHeaderScene />
         <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">
           <Trophy className="size-4" aria-hidden />{APP_CONFIG.name} · apresiasi santri
         </p>

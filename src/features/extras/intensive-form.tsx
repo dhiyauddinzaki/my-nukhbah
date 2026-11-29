@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, Check, ChevronDown, RotateCcw, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SubmissionStatus } from "@/components/ui/submission-status";
 import { APP_CONFIG } from "@/config/constants";
 import { fluencyGrades } from "@/features/tahfidz/constants";
 import { intensiveEntryTypes } from "./constants";
@@ -16,6 +17,7 @@ type Entry = {
   id: string;
   studentId: string;
   type: IntensiveType;
+  updatedAt: Date;
   pagesCompleted: number | null;
   juzNumber: number | null;
   fromPage: number | null;
@@ -234,7 +236,8 @@ export function IntensiveForm({ groupId, weekStartDate, students, entries }: {
             <div className="space-y-2">
               {students.map((student, index) => {
                 const row = values[student.id] ?? emptyRow();
-                const saved = entries.some((entry) => entry.studentId === student.id && entry.type === type);
+                const savedEntry = entries.find((entry) => entry.studentId === student.id && entry.type === type);
+                const saved = !!savedEntry;
                 return (
                   <details key={student.id} data-student-id={student.id} className={`group overflow-hidden rounded-xl border bg-card ${row.clear ? "border-dashed border-muted-foreground/50 opacity-70" : saved ? "border-amber-300 dark:border-amber-800" : "border-border"}`}>
                     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 border-l-4 border-l-amber-500 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -246,7 +249,9 @@ export function IntensiveForm({ groupId, weekStartDate, students, entries }: {
                           {type === "TASMI" && saved ? " · ujian Tasmi’" : ""}
                         </span>
                       </span>
-                      <span className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold"><span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span></span>
+                      {savedEntry
+                        ? <SubmissionStatus savedAt={savedEntry.updatedAt} />
+                        : <span className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold"><span className="group-open:hidden">Isi</span><span className="hidden group-open:inline">Tutup</span></span>}
                       <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
                     <div className="space-y-4 border-t border-border bg-muted/25 p-3 sm:p-4">

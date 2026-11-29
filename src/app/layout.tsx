@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/open-sans";
 import "./globals.css";
 import { APP_CONFIG } from "@/config/constants";
 import { siteConfig } from "@/config/site";

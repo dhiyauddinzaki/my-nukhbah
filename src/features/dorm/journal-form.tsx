@@ -95,6 +95,7 @@ export function DormJournalForm({
   achievementRows,
   photos,
   submitted,
+  submittedAt,
 }: {
   rooms: { id: string; name: string }[];
   selectedRoomId: string;
@@ -119,6 +120,16 @@ export function DormJournalForm({
     malam: boolean;
     adab: boolean;
     violations: boolean;
+  };
+  submittedAt: {
+    presence: Date | null;
+    tahajjud: Date | null;
+    pagi: Date | null;
+    sore: Date | null;
+    malam: Date | null;
+    adab: Date | null;
+    violations: Date | null;
+    achievements: Date | null;
   };
 }) {
   const router = useRouter();
@@ -283,7 +294,7 @@ export function DormJournalForm({
         <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Belum ada santri yang ditempatkan di kamar ini.</p>
       ) : (
         <>
-          <ExpandableCard icon={ShieldCheck} title="Kehadiran utama" subtitle="Status santri hari ini · keterangan opsional">
+          <ExpandableCard icon={ShieldCheck} title="Kehadiran utama" subtitle="Status santri hari ini · keterangan opsional" submittedAt={submittedAt.presence}>
             <form onSubmit={(event) => saveDailyForm(event, {
               criterion: "presence",
               entries: students.map((student) => ({
@@ -314,7 +325,7 @@ export function DormJournalForm({
                           });
                         }}
                       >
-                        {presenceStatuses.map(({ value, label }) => <option key={value} value={value}>[{value}] {label}</option>)}
+                        {presenceStatuses.map(({ value }) => <option key={value} value={value}>{value}</option>)}
                       </select>
                     </label>
                     {presence[student.id].status !== "H" && (
@@ -339,7 +350,7 @@ export function DormJournalForm({
             </form>
           </ExpandableCard>
 
-          <ExpandableCard icon={MoonStar} title="Tahajjud" subtitle="Ya/Tidak per santri · satu foto kegiatan">
+          <ExpandableCard icon={MoonStar} title="Tahajjud" subtitle="Ya/Tidak per santri · satu foto kegiatan" submittedAt={submittedAt.tahajjud}>
             <form onSubmit={(event) => saveDailyForm(event, {
               criterion: "tahajjud",
               entries: students.map((student) => ({ studentId: student.id, completed: tahajjud[student.id] === "yes" })),
@@ -365,7 +376,7 @@ export function DormJournalForm({
           {dailyActivities.map(({ value, label, photoLabel }) => {
             const Icon = value === "PAGI" ? Sunrise : value === "SORE" ? Sunset : MoonStar;
             return (
-            <ExpandableCard key={value} icon={Icon} title={label} subtitle="Status H/S/I/A · foto kerapian">
+            <ExpandableCard key={value} icon={Icon} title={label} subtitle="Status H/S/I/A · foto kerapian" submittedAt={submittedAt[value.toLowerCase() as "pagi" | "sore" | "malam"]}>
               <form onSubmit={(event) => saveDailyForm(event, {
                 criterion: "activity",
                 activity: value,
@@ -384,7 +395,7 @@ export function DormJournalForm({
                           setEditedActivities((current) => new Set(current).add(key));
                           setActivityStatuses((current) => ({ ...current, [key]: event.target.value as PresenceStatusValue }));
                         }}>
-                          {presenceStatuses.map(({ value: status, label: statusLabel }) => <option key={status} value={status}>[{status}] {statusLabel}</option>)}
+                          {presenceStatuses.map(({ value: status }) => <option key={status} value={status}>{status}</option>)}
                         </select>
                       </label>
                     );
@@ -421,7 +432,7 @@ export function DormJournalForm({
           {students.length === 0 ? (
             <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Belum ada santri yang ditempatkan di kamar ini.</p>
           ) : <>
-          <ExpandableCard icon={ShieldCheck} title="Penilaian Adab · Huquq Sittah" subtitle={`Pekan ${weekStartDate} – ${weekEndDate.toISOString().slice(0, 10)} · 6 hak`}>
+          <ExpandableCard icon={ShieldCheck} title="Penilaian Adab · Huquq Sittah" subtitle={`Pekan ${weekStartDate} – ${weekEndDate.toISOString().slice(0, 10)} · 6 hak`} submittedAt={submittedAt.adab}>
             <p className="mb-4 text-sm text-muted-foreground">Nilai 1–10; nilai di bawah 8 wajib disertai keterangan.</p>
             <form onSubmit={(event) => saveWeeklyForm(event, {
               criterion: "adab",
@@ -511,7 +522,7 @@ export function DormJournalForm({
             </form>
           </ExpandableCard>
 
-          <ExpandableCard icon={ClipboardCheck} title="Poin Pelanggaran" subtitle="Total poin = pengulangan × poin per kejadian">
+          <ExpandableCard icon={ClipboardCheck} title="Poin Pelanggaran" subtitle="Total poin = pengulangan × poin per kejadian" submittedAt={submittedAt.violations}>
             <form onSubmit={(event) => saveWeeklyForm(event, {
               criterion: "violations",
               entries: violations.filter((row) => row.violationType.trim()).map((row) => ({
@@ -570,7 +581,7 @@ export function DormJournalForm({
             </form>
           </ExpandableCard>
 
-          <ExpandableCard icon={Award} title="Prestasi dan catatan positif" subtitle={`Catat apresiasi santri pekan ${weekStartDate} – ${weekEndDate.toISOString().slice(0, 10)}`}>
+          <ExpandableCard icon={Award} title="Prestasi dan catatan positif" subtitle={`Catat apresiasi santri pekan ${weekStartDate} – ${weekEndDate.toISOString().slice(0, 10)}`} submittedAt={submittedAt.achievements}>
             <form onSubmit={(event) => saveWeeklyForm(event, {
               criterion: "achievements",
               entries: achievements.map((row) => ({
