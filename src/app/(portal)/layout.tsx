@@ -3,6 +3,7 @@ import { Logo } from "@/components/logo";
 import { PortalNav } from "@/components/portal-nav";
 import { ThemeToggle } from "@/components/theme";
 import { Button } from "@/components/ui/button";
+import { PageStatePreserver } from "@/components/page-state-preserver";
 import { APP_CONFIG } from "@/config/constants";
 import { signOut } from "@/features/auth/actions";
 import { roleLabel } from "@/features/auth/permissions";
@@ -12,6 +13,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const profile = await requireProfile();
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
+      <PageStatePreserver />
       <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:gap-10 md:border-r md:border-border md:bg-card md:p-5">
         <div className="hidden items-center gap-3 md:flex"><Logo /><span className="font-bold">{APP_CONFIG.name}</span></div>
         <PortalNav role={profile.role} />

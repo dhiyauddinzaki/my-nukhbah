@@ -77,6 +77,8 @@ model Profile {
   updatedUmmiEntries      UmmiWeeklyEntry[]       @relation("UmmiEntryUpdatedBy")
   guardianStudents        GuardianStudent[]
   portfolioNarratives     PortfolioNarrative[]    @relation("PortfolioNarrativeAuthor")
+  createdAcademicEvents   AcademicCalendarEvent[] @relation("AcademicCalendarEventCreator")
+  updatedAcademicEvents   AcademicCalendarEvent[] @relation("AcademicCalendarEventUpdater")
 }
 
 enum SemesterName {
@@ -85,12 +87,43 @@ enum SemesterName {
 }
 
 model AcademicYear {
-  id        String     @id @default(uuid()) @db.Uuid
-  name      String     @unique @db.VarChar(9)
-  startDate DateTime   @db.Date
-  endDate   DateTime   @db.Date
-  isActive  Boolean    @default(false)
-  semesters Semester[]
+  id             String                  @id @default(uuid()) @db.Uuid
+  name           String                  @unique @db.VarChar(9)
+  startDate      DateTime                @db.Date
+  endDate        DateTime                @db.Date
+  isActive       Boolean                 @default(false)
+  semesters      Semester[]
+  calendarEvents AcademicCalendarEvent[]
+}
+
+enum AcademicEventCategory {
+  ACADEMIC
+  EXAM
+  HOLIDAY
+  ACTIVITY
+  DEADLINE
+}
+
+model AcademicCalendarEvent {
+  id             String                @id @default(uuid()) @db.Uuid
+  academicYearId String                @db.Uuid
+  title          String                @db.VarChar(160)
+  details        String?               @db.VarChar(1200)
+  category       AcademicEventCategory
+  startDate      DateTime              @db.Date
+  endDate        DateTime              @db.Date
+  location       String?               @db.VarChar(160)
+  isPublished    Boolean               @default(false)
+  createdById    String                @db.Uuid
+  updatedById    String                @db.Uuid
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  academicYear   AcademicYear          @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  createdBy      Profile               @relation("AcademicCalendarEventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy      Profile               @relation("AcademicCalendarEventUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([academicYearId, startDate, endDate])
+  @@index([isPublished, startDate])
 }
 
 model Semester {

@@ -235,6 +235,28 @@ pnpm dev
 
 Masuk sebagai Admin untuk menautkan akun Wali dan santri, mengelola foto, serta mengunggah tanda tangan. Masuk dengan akun Wali tersebut untuk memeriksa bahwa hanya santri tertaut yang muncul; uji narasi sebagai Admin/Murabbi lalu unduh PDF.
 
-## Modul berikutnya
+## Ringkasan tahapan
 
-Tahap 4 mengimplementasikan jurnal Al-Quran (Ziyadah, Murajaah, Juziyyah), Tahap 5 mencatat Tahfizh Intensif serta Tahsin UMMI, Tahap 6 menyediakan rekap terpadu berbasis Recharts, Tahap 7 menyediakan portfolio bulanan dengan narasi Murabbi, akses baca Wali yang ditautkan Admin, serta unduhan PDF, dan Tahap 8 menyediakan rekap Reward/Pelanggaran dan Mutamayyizun. Mutamayyizun menampilkan peringkat bulanan per kategori secara terpisah (Kehadiran, Adab, Tahfizh Reguler, Tahfizh Intensif, Prestasi, dan Kedisiplinan); hanya jurnal yang sudah dikirim dihitung dan jumlah catatan ditampilkan sebagai cakupan. Kalender akademik dan pengingat WhatsApp mengikuti tahapan produk. Supabase Storage digunakan untuk unggahan foto.
+Tahap 4 mengimplementasikan jurnal Al-Quran, Tahap 5 mencatat Tahfizh Intensif dan Tahsin UMMI, Tahap 6 menyediakan rekap terpadu, Tahap 7 menyediakan portfolio bulanan, Tahap 8 menyediakan Reward/Pelanggaran dan Mutamayyizun per kategori, dan Tahap 9 menyediakan Kalender Akademik. Supabase Storage digunakan untuk unggahan foto.
+
+## Kalender Akademik (Tahap 9)
+
+- Admin dapat membuat dan mengubah agenda per tahun ajaran, termasuk kategori, rentang tanggal, lokasi, keterangan, serta status terbit.
+- Agenda draf hanya terlihat oleh Admin. Agenda yang diterbitkan dapat dibaca pengguna Kalender, termasuk Wali Santri.
+- Kalender menyediakan tampilan bulanan, daftar rincian agenda, dan panduan singkat.
+- Tautan WhatsApp menyiapkan teks untuk dibagikan secara manual. Aplikasi tidak mengirim pesan otomatis dan tidak menyimpan token WhatsApp.
+- Migrasi `20261129100000_academic_calendar_events` menambahkan tabel agenda. Sebelum mengujinya, pastikan `.env` menunjuk ke database development, lalu jalankan `pnpm prisma migrate dev` dan `pnpm prisma generate`. Jangan menjalankan migrasi terhadap database produksi tanpa proses deployment dan backup yang sesuai.
+
+## Berbagi WhatsApp
+
+- Kalender menggunakan pesan berformat WhatsApp dengan emoji, teks tebal, penekanan, pemisah, dan penanda agenda.
+- Daftar Izin harian menyediakan pesan ringkas untuk dipilih oleh Kepala Asrama lalu dikirim ke grup Wali Kelas Madrasah/Sekolah.
+- Ringkasan pekanan Asrama dapat dibagikan kepada Mudir. Ringkasan mencantumkan kelengkapan Huquq Sittah, pelanggaran, prestasi, kamar yang belum lengkap, serta angka rekap tanpa nama santri.
+- Portfolio menyediakan unduh PDF dan menu berbagi berkas melalui WhatsApp bila browser mendukung Web Share API. Jika tidak didukung, aplikasi membuka WhatsApp dengan pesan dan meminta PDF dilampirkan manual.
+
+## Pusat Data Admin
+
+- **Pusat Data Media** mengelompokkan foto santri, foto kegiatan pendampingan, dan tanda tangan Murabbi/Muhaffizh/Kepala Asrama dalam satu bucket privat.
+- Tanda tangan ditampilkan sebagai daftar nama ringkas; pengguna membuka **Ubah** untuk memperluas form gambar.
+- Daftar santri mendukung pencarian, pengurutan, dan filter kelas/kamar/halaqah. Setiap identitas, foto, dan penempatan memakai tombol ringkas **Ubah**.
+- Navigasi filter dan pergantian halaman mempertahankan posisi scroll halaman agar daftar dengan jumlah baris besar tetap nyaman digunakan.

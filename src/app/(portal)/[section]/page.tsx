@@ -14,7 +14,7 @@ const plannedContent: Record<Section, string[]> = {
   mutamayyizun: ["Peringkat bulanan per kategori"],
   ekstra: ["Jurnal Tahfizh Intensif", "Jurnal Tahsin UMMI"],
   portfolio: ["Catatan perkembangan bulanan", "Unduh portfolio PDF"],
-  kalender: ["Agenda akademik"],
+  kalender: [],
   "rekap-admin": ["Rekap per Murabbi", "Rekap per Muhaffizh", "Grafik keseluruhan"],
 };
 

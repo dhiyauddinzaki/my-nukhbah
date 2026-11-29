@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { Camera, Filter, ImagePlus, PenLine, Search, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Hidden, Select, card } from "@/features/academic/master-fields";
 import { MasterForm } from "@/features/academic/master-form";
@@ -21,8 +22,12 @@ export default async function MasterPage({ searchParams }: {
 }) {
   if ((await requireProfile()).role !== "ADMIN") notFound();
 
-  const { semester: selected, q, page } = await searchParams;
+  const { semester: selected, q, page, sort, room: roomFilter, classroom: classroomFilter, halaqah: halaqahFilter } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
+  const sortValue = sort === "name-desc" ? "name-desc" : sort === "nis-asc" ? "nis-asc" : sort === "nis-desc" ? "nis-desc" : "name-asc";
+  const roomIdFilter = typeof roomFilter === "string" ? roomFilter : "";
+  const classroomIdFilter = typeof classroomFilter === "string" ? classroomFilter : "";
+  const halaqahIdFilter = typeof halaqahFilter === "string" ? halaqahFilter : "";
   const requestedPage = typeof page === "string" ? Number(page) : 1;
   const [periods, active] = await Promise.all([
     db.semester.findMany({ include: { academicYear: true }, orderBy: { startDate: "desc" } }),
@@ -38,14 +43,26 @@ export default async function MasterPage({ searchParams }: {
   const editable = !!active && semesterId === active.id;
   const firstActivation = !active && periods.every((period) => !period.closedAt && !period.isActive && !period.academicYear.isActive);
   const enrollmentFilter = semesterId ? { semesterId } : undefined;
+  const hasEnrollmentFilters = !!enrollmentFilter && (
+    !editable || !!roomIdFilter || !!classroomIdFilter || !!halaqahIdFilter
+  );
   const where: Prisma.StudentWhereInput = {
-    ...(!editable && enrollmentFilter && { enrollments: { some: enrollmentFilter } }),
     ...(query && {
       OR: [
         { nis: { contains: query, mode: "insensitive" } },
         { fullName: { contains: query, mode: "insensitive" } },
       ],
     }),
+    ...(hasEnrollmentFilters ? {
+      enrollments: {
+        some: {
+          semesterId,
+          ...(roomIdFilter ? { roomId: roomIdFilter } : {}),
+          ...(classroomIdFilter ? { classroomId: classroomIdFilter } : {}),
+          ...(halaqahIdFilter ? { halaqahId: halaqahIdFilter } : {}),
+        },
+      },
+    } : {}),
   };
   const [total, classrooms, rooms, halaqahs, staff, extraGroups, extraStudents, guardians, guardianLinks, signers] = await Promise.all([
     db.student.count({ where }),
@@ -89,7 +106,13 @@ export default async function MasterPage({ searchParams }: {
   const pageNumber = Number.isSafeInteger(requestedPage) ? Math.min(lastPage, Math.max(1, requestedPage)) : 1;
   const students = await db.student.findMany({
     where,
-    orderBy: [{ fullName: "asc" }, { id: "asc" }],
+    orderBy: sortValue === "name-desc"
+      ? [{ fullName: "desc" }, { id: "asc" }]
+      : sortValue === "nis-asc"
+        ? [{ nis: "asc" }, { fullName: "asc" }]
+        : sortValue === "nis-desc"
+          ? [{ nis: "desc" }, { fullName: "asc" }]
+          : [{ fullName: "asc" }, { id: "asc" }],
     skip: (pageNumber - 1) * pageSize,
     take: pageSize,
     include: {
@@ -105,7 +128,15 @@ export default async function MasterPage({ searchParams }: {
   });
 
   function pageLink(target: number) {
-    return route + "?" + new URLSearchParams({ semester: semesterId ?? "", q: query, page: String(target) });
+    return route + "?" + new URLSearchParams({
+      semester: semesterId ?? "",
+      q: query,
+      sort: sortValue,
+      room: roomIdFilter,
+      classroom: classroomIdFilter,
+      halaqah: halaqahIdFilter,
+      page: String(target),
+    });
   }
 
   return (
@@ -148,26 +179,48 @@ export default async function MasterPage({ searchParams }: {
         </section>
         <section className={`${card} lg:col-span-2`}>
           <div>
-            <h2 className="text-xl font-bold">Foto santri & tanda tangan</h2>
+            <h2 className="flex items-center gap-2 text-xl font-bold"><ImagePlus className="size-5 text-teal-700" />Pusat Data Media</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Unggah foto close-up pada detail santri di bawah. Tanda tangan Murabbi, Muhaffizh, dan Kepala Asrama dikelola di sini.
-              Berkas privat di Storage; format JPG, PNG, atau WebP, maksimal 5 MB.
+              Kelola foto santri, foto kegiatan pendampingan, dan tanda tangan dalam penyimpanan privat. Format JPG, PNG, atau WebP, maksimal 5 MB.
             </p>
           </div>
           {signers.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada Murabbi, Muhaffizh, atau Kepala Asrama aktif.</p>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {signers.map((signer) => (
-                <div key={signer.id} className="space-y-2 rounded-xl border border-border p-3">
-                  <p className="text-sm font-semibold">
-                    {signer.displayName} · {signer.role === "KEPALA_ASRAMA" ? "Kepala Asrama" : "Murabbi / Muhaffizh"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{signer.signaturePath ? "Tanda tangan sudah diunggah." : "Belum ada tanda tangan."}</p>
-                  <PortfolioMediaForm kind="profileSignature" targetId={signer.id} label="Gambar tanda tangan" />
-                </div>
+                <details key={signer.id} className="rounded-xl border border-border bg-muted/20 p-2">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{signer.displayName}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {signer.role === "KEPALA_ASRAMA" ? "Kepala Asrama" : "Murabbi / Muhaffizh"} · {signer.signaturePath ? "TTD tersedia" : "TTD belum ada"}
+                      </span>
+                    </span>
+                    <span className="rounded-lg border border-border bg-card px-2 py-1 text-xs font-bold text-teal-700">Ubah</span>
+                  </summary>
+                  <div className="mt-2 border-t border-border pt-2">
+                    <PortfolioMediaForm kind="profileSignature" targetId={signer.id} label="Gambar TTD" />
+                  </div>
+                </details>
               ))}
             </div>
+          )}
+          {semesterId && rooms.length > 0 && (
+            <details className="rounded-xl border border-border p-3">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
+                <Camera className="size-4 text-sky-700" />Foto kegiatan pendampingan
+                <span className="ml-auto text-xs font-normal text-muted-foreground">Ubah</span>
+              </summary>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {rooms.map((room) => (
+                  <div key={room.id} className="rounded-lg border border-border p-2">
+                    <p className="mb-2 text-xs font-bold">Kamar {room.name}</p>
+                    <PortfolioMediaForm kind="activityPhoto" targetId={room.id} label="Foto kegiatan" />
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
         </section>
         <section className={card}>
@@ -273,11 +326,44 @@ export default async function MasterPage({ searchParams }: {
             <StudentForm />
           </details>
         )}
-        <form action={route} method="get" className="flex flex-wrap items-end gap-2">
-          <Hidden name="semester" value={semesterId ?? ""} />
-          <Field label="Cari santri" name="q" type="search" placeholder="Nama atau NIS" defaultValue={query} maxLength={120} />
-          <Button type="submit" variant="outline">Cari</Button>
-        </form>
+        <details open={!!(query || sortValue !== "name-asc" || roomIdFilter || classroomIdFilter || halaqahIdFilter)} className="rounded-xl border border-border p-3">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
+            <SlidersHorizontal className="size-4 text-teal-700" />Cari, sort, & filter
+          </summary>
+          <form action={route} method="get" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <Hidden name="semester" value={semesterId ?? ""} />
+            <label className="grid gap-1 text-xs font-semibold sm:col-span-2 lg:col-span-1">
+              Cari nama atau NIS
+              <div className="flex gap-2">
+                <input name="q" type="search" placeholder="Nama atau NIS" defaultValue={query} maxLength={120} className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm" />
+              </div>
+            </label>
+            <Select label="Urutkan" name="sort" defaultValue={sortValue}>
+              <option value="name-asc">Nama A–Z</option>
+              <option value="name-desc">Nama Z–A</option>
+              <option value="nis-asc">NIS kecil–besar</option>
+              <option value="nis-desc">NIS besar–kecil</option>
+            </Select>
+            <Select label="Filter kelas" name="classroom" defaultValue={classroomIdFilter}>
+              <option value="">Semua kelas</option>
+              {classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Select>
+            <Select label="Filter kamar" name="room" defaultValue={roomIdFilter}>
+              <option value="">Semua kamar</option>
+              {rooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Select>
+            <Select label="Filter halaqah" name="halaqah" defaultValue={halaqahIdFilter}>
+              <option value="">Semua halaqah</option>
+              {halaqahs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Select>
+            <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
+              <Button type="submit" variant="outline" className="min-h-10"><Filter className="size-4" />Terapkan</Button>
+              <Button asChild variant="outline" className="min-h-10">
+                <Link href={semesterId ? `${route}?semester=${semesterId}` : route}>Reset</Link>
+              </Button>
+            </div>
+          </form>
+        </details>
         {students.length === 0 && <p className="text-sm text-muted-foreground">Belum ada santri untuk ditampilkan.</p>}
         <ul className="divide-y divide-border">
           {students.map((student) => {
@@ -291,13 +377,13 @@ export default async function MasterPage({ searchParams }: {
                   : " · Belum ada penempatan"}{extraAssignment ? ` · Ekstra ${extraAssignment.group.name}` : ""}</p>
                 {(editable || !semesterId) && (
                   <details>
-                    <summary className="cursor-pointer py-1 text-sm text-muted-foreground">Ubah identitas</summary>
+                    <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah identitas</summary>
                     <StudentForm student={student} />
                   </details>
                 )}
                 <details>
-                  <summary className="cursor-pointer py-1 text-sm text-muted-foreground">
-                    Foto close-up · {student.portraitPath ? "sudah tersedia" : "belum diunggah"}
+                  <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">
+                    Foto · {student.portraitPath ? "ada" : "belum"}
                   </summary>
                   <div className="pt-2">
                     <PortfolioMediaForm kind="studentPortrait" targetId={student.id} label="Foto santri" />
@@ -305,7 +391,7 @@ export default async function MasterPage({ searchParams }: {
                 </details>
                 {semesterId && editable && (
                   <details>
-                    <summary className="cursor-pointer py-1 text-sm text-muted-foreground">Atur penempatan</summary>
+                    <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah penempatan</summary>
                     <AssignmentForm studentId={student.id} {...{ semesterId, assignment, classrooms, rooms, halaqahs }} />
                   </details>
                 )}

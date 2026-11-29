@@ -1,6 +1,9 @@
 "use client";
 
-import { Document, Image, Page, PDFDownloadLink, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { useEffect, useState } from "react";
+import { Share2 } from "lucide-react";
+import { Document, Image, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { buildPortfolioMessage, getWhatsAppShareUrl } from "@/features/whatsapp/messages";
 
 export type PortfolioPdfData = {
   appName: string;
@@ -246,16 +249,100 @@ function PortfolioDocument({ data }: { data: PortfolioPdfData }) {
 
 export function PortfolioPdfDownload({ data }: { data: PortfolioPdfData }) {
   const filename = `portfolio-${data.nis}-${data.month}.pdf`;
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareMessage, setShareMessage] = useState("");
+  const message = buildPortfolioMessage({
+    pesantrenName: data.pesantrenName,
+    studentName: data.studentName,
+    nis: data.nis,
+    month: data.month,
+    filename,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = "";
+    setPdfBlob(null);
+    setPdfUrl(null);
+    setPdfError("");
+    setShareMessage("");
+
+    void pdf(<PortfolioDocument data={data} />).toBlob()
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPdfBlob(blob);
+        setPdfUrl(objectUrl);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        console.error("Gagal menyusun PDF portfolio:", error);
+        setPdfError("PDF belum siap. Muat ulang halaman atau hubungi Admin teknis.");
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [data]);
+
+  async function sharePdf() {
+    if (!pdfBlob || sharing) return;
+    const file = new File([pdfBlob], filename, { type: "application/pdf" });
+    if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+      setSharing(true);
+      try {
+        await navigator.share({
+          files: [file],
+          title: `Portfolio ${data.studentName}`,
+          text: message,
+        });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        console.error("Gagal membuka menu berbagi portfolio:", error);
+        setShareMessage("Berbagi file langsung tidak tersedia. Unduh PDF, lalu lampirkan secara manual di WhatsApp.");
+      } finally {
+        setSharing(false);
+      }
+      return;
+    }
+
+    const fallbackMessage = `${message}\n\n📎 _Lampirkan file PDF yang sudah diunduh sebelum mengirim._`;
+    window.open(getWhatsAppShareUrl(fallbackMessage), "_blank", "noopener,noreferrer");
+    setShareMessage("WhatsApp dibuka. Unduh PDF lalu lampirkan sebelum memilih wali dan mengirim.");
+  }
+
   return (
-    <PDFDownloadLink document={<PortfolioDocument data={data} />} fileName={filename}>
-      {({ loading }) => (
-        <span
-          aria-disabled={loading}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold shadow-sm hover:bg-muted"
-        >
-          {loading ? "Menyiapkan PDF…" : "Unduh PDF"}
+    <div className="flex flex-wrap items-center gap-2">
+      {pdfUrl ? (
+        <>
+          <a
+            href={pdfUrl}
+            download={filename}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold shadow-sm hover:bg-muted"
+          >
+            Unduh PDF
+          </a>
+          <button
+            type="button"
+            onClick={sharePdf}
+            disabled={sharing}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:brightness-110 disabled:opacity-55"
+          >
+            <Share2 className="size-4" aria-hidden />
+            {sharing ? "Membuka menu berbagi…" : "Bagikan PDF ke WhatsApp"}
+          </button>
+        </>
+      ) : (
+        <span role={pdfError ? "alert" : "status"} className="text-sm text-muted-foreground">
+          {pdfError || "Menyiapkan PDF…"}
         </span>
       )}
-    </PDFDownloadLink>
+      {shareMessage && <p role="status" className="w-full text-xs text-muted-foreground">{shareMessage}</p>}
+      {pdfUrl && <p className="w-full text-xs text-muted-foreground">Pilih WhatsApp dan wali tujuan pada menu berbagi. Jika berbagi berkas tidak didukung, unduh PDF lalu lampirkan manual.</p>}
+    </div>
   );
 }

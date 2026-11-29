@@ -51,7 +51,7 @@ export function GroupPanel({ kind, semesterId, groups, staff, editable }: {
             {group.staff && <p className="text-muted-foreground">{group.staff.displayName}</p>}
             {editable && (
               <details className="mt-1">
-                <summary className="cursor-pointer py-1 text-muted-foreground">Ubah kelompok</summary>
+                <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah</summary>
                 <GroupForm kind={kind} semesterId={semesterId} staff={staff} group={group} />
               </details>
             )}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Award, BookOpenCheck, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, Sparkles } from "lucide-react";
+import { Award, BookOpenCheck, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, Share2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
@@ -12,6 +12,7 @@ import { adabCriteria } from "@/features/dorm/constants";
 import { ReviewRefresh } from "@/features/dorm/review-refresh";
 import { extraPrograms } from "@/features/extras/constants";
 import { getIsoWeekValue, getWeekEnd, getWeekStart, parseIsoWeek } from "@/features/extras/week";
+import { buildDailyAbsenceMessage, buildWeeklyDormRecapMessage, getWhatsAppShareUrl } from "@/features/whatsapp/messages";
 import { db } from "@/lib/db";
 
 function todayIso() {
@@ -112,7 +113,7 @@ export default async function AsramaPage({ searchParams }: {
                 adabSubmittedAt: true,
                 violationsSubmittedAt: true,
                 achievementsSubmittedAt: true,
-                _count: { select: { adabScores: true } },
+                _count: { select: { adabScores: true, achievements: true } },
               },
             },
           },
@@ -125,7 +126,17 @@ export default async function AsramaPage({ searchParams }: {
                 journal: { semesterId: period.id, date: dailyDate },
               },
               include: {
-                student: { select: { id: true, nis: true, fullName: true } },
+                student: {
+                  select: {
+                    id: true,
+                    nis: true,
+                    fullName: true,
+                    enrollments: {
+                      where: { semesterId: period.id },
+                      select: { classroom: { select: { name: true } } },
+                    },
+                  },
+                },
                 journal: { include: { room: { select: { name: true } } } },
               },
               orderBy: [{ status: "asc" }, { student: { fullName: "asc" } }],
@@ -338,6 +349,52 @@ export default async function AsramaPage({ searchParams }: {
   const missingDailyItems = dailyNotifications.reduce((count, room) => count + room.missing.length, 0);
   const missingWeeklyItems = weeklyNotifications.reduce((count, room) => count + room.missing.length, 0);
   const allReportsComplete = reportRooms.length > 0 && missingDailyItems + missingWeeklyItems === 0;
+  const weeklyAdabCompleteRooms = reportRooms.filter((room) => {
+    const review = room.weeklyReviews[0];
+    return !!review?.adabSubmittedAt && review._count.adabScores >= room._count.enrollments;
+  });
+  const weeklyViolationReviewedRooms = reportRooms.filter((room) => !!room.weeklyReviews[0]?.violationsSubmittedAt);
+  const weeklyAchievementReviewedRooms = reportRooms.filter((room) => !!room.weeklyReviews[0]?.achievementsSubmittedAt);
+  const weeklyAchievementCount = reportRooms.reduce((total, room) => {
+    const review = room.weeklyReviews[0];
+    return total + (review?.achievementsSubmittedAt ? review._count.achievements : 0);
+  }, 0);
+  const weeklyViolationOccurrences = violations.reduce((total, violation) => total + violation.repetitions, 0);
+  const weeklyViolationPoints = violations.reduce((total, violation) => total + violation.repetitions * violation.pointsPerOccurrence, 0);
+  const weeklyShareUrl = getWhatsAppShareUrl(buildWeeklyDormRecapMessage({
+    pesantrenName: APP_CONFIG.pesantrenName,
+    weekStart: formatDate(selectedWeekStart),
+    weekEnd: formatDate(selectedWeekEnd),
+    roomCount: reportRooms.length,
+    adabComplete: weeklyAdabCompleteRooms.length,
+    violationsReviewed: weeklyViolationReviewedRooms.length,
+    achievementsReviewed: weeklyAchievementReviewedRooms.length,
+    achievementCount: weeklyAchievementCount,
+    violationOccurrences: weeklyViolationOccurrences,
+    violationPoints: weeklyViolationPoints,
+    missingAdabRooms: reportRooms.filter((room) => {
+      const review = room.weeklyReviews[0];
+      return !review?.adabSubmittedAt || review._count.adabScores < room._count.enrollments;
+    }).map((room) => room.name),
+    missingViolationRooms: reportRooms.filter((room) => !room.weeklyReviews[0]?.violationsSubmittedAt).map((room) => room.name),
+    missingAchievementRooms: reportRooms.filter((room) => !room.weeklyReviews[0]?.achievementsSubmittedAt).map((room) => room.name),
+  }));
+  const dailyAbsenceShareEntries = absenceRows.flatMap((entry) => {
+    if (entry.status === "H") return [];
+    const classroomName = entry.student.enrollments[0]?.classroom?.name ?? "Kelas belum ditentukan";
+    return [{
+      name: entry.student.fullName,
+      room: classroomName,
+      status: entry.status,
+    }];
+  });
+  const dailyAbsenceShareUrl = dailyAbsenceShareEntries.length > 0
+    ? getWhatsAppShareUrl(buildDailyAbsenceMessage({
+        pesantrenName: APP_CONFIG.pesantrenName,
+        date: formatDate(selectedDate),
+        entries: dailyAbsenceShareEntries,
+      }))
+    : null;
 
   const linkForDate = (date: Date, view = selectedView) => `/asrama?${new URLSearchParams({
     date: date.toISOString().slice(0, 10),
@@ -378,7 +435,16 @@ export default async function AsramaPage({ searchParams }: {
                 <p className="text-xs text-muted-foreground">Harian {formatDate(selectedDate)} · Pekan {formatDate(selectedWeekStart)}–{formatDate(selectedWeekEnd)}</p>
               </div>
             </div>
-            <ReviewRefresh />
+            <div className="flex flex-wrap items-center gap-2">
+              {reportRooms.length > 0 && (
+                <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
+                  <a href={weeklyShareUrl} target="_blank" rel="noopener noreferrer">
+                    <Share2 className="size-4" aria-hidden />Ringkasan ke Mudir
+                  </a>
+                </Button>
+              )}
+              <ReviewRefresh />
+            </div>
           </header>
 
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -721,7 +787,17 @@ export default async function AsramaPage({ searchParams }: {
           </nav>
           {selectedView === "izin" && (
             <div>
-              <h3 className="font-bold">Daftar Izin · {selectedDateText}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold">Daftar Izin · {formatDate(selectedDate)}</h3>
+                {dailyAbsenceShareUrl && (
+                  <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
+                    <a href={dailyAbsenceShareUrl} target="_blank" rel="noopener noreferrer">
+                      <Share2 className="size-4" aria-hidden />Bagikan ke grup Wali Kelas
+                    </a>
+                  </Button>
+                )}
+              </div>
+              {dailyAbsenceShareUrl && <p className="mt-1 text-xs text-muted-foreground">Pilih grup Wali Kelas yang sesuai sebelum mengirim. Keterangan pribadi tidak disertakan.</p>}
               {absenceRows.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Tidak ada santri berstatus S, I, atau A pada tanggal ini.</p> : (
                 <ul className="mt-2 divide-y divide-border">
                   {absenceRows.map((entry) => (

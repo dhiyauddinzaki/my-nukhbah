@@ -115,11 +115,11 @@ export function ExtraGroupPanel({ semesterId, program, groups, staff, students, 
             {editable && (
               <div className="grid gap-2">
                 <details>
-                  <summary className="cursor-pointer py-1 text-sm font-medium text-muted-foreground">Atur anggota</summary>
+                  <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Anggota</summary>
                   <div className="mt-2"><RosterForm {...{ semesterId, program, group, students }} /></div>
                 </details>
                 <details>
-                  <summary className="cursor-pointer py-1 text-sm font-medium text-muted-foreground">Ubah kelompok</summary>
+                  <summary className="inline-flex cursor-pointer rounded-lg border border-border px-2.5 py-1 text-xs font-bold text-muted-foreground">Ubah</summary>
                   <div className="mt-2"><ExtraGroupForm {...{ semesterId, program, staff, group }} /></div>
                 </details>
               </div>
