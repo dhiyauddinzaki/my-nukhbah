@@ -106,11 +106,12 @@ Jalankan migrasi pada database produksi sebelum deploy kode baru di Vercel. Jika
 
 1. Masuk sebagai Admin. Buka **Dashboard → Buka master data**.
 2. Buat tahun ajaran, misalnya **2026/2027**. Isi awal dan akhir Ganjil serta akhir Genap. Genap dimulai sehari setelah Ganjil berakhir. Kedua semester dibuat bersama dalam satu transaksi.
-3. Pilih semester pembuka, lalu tekan **Aktifkan semester ini**. Aktivasi awal menandai tahun ajaran dan semester dalam satu transaksi.
-4. Buat kelas, kamar dan halaqah. Jika diperlukan, pilih Murabbi kamar dan Muhaffizh halaqah dari profil aktif dengan role internal `MUSYRIF`.
-5. Tambahkan santri dengan NIS unik. Buka **Atur penempatan** pada nama santri, lalu pilih kelas, kamar atau halaqah dan simpan. Gunakan filter periode untuk meninjau penempatan semester lain.
+3. Pilih semester yang akan dimulai, lalu konfirmasi **Aktifkan semester ini**. Jika sudah ada periode aktif, sistem mengarsipkannya dan mengaktifkan semester baru dalam satu transaksi. Periode arsip tetap tersimpan dan hanya-baca.
+4. Buat kelas, kamar dan halaqah untuk semester aktif. Jika diperlukan, pilih Murabbi kamar dan Muhaffizh halaqah dari profil aktif dengan role internal `MUSYRIF`.
+5. Untuk menyiapkan penempatan, gunakan **Naik kelas / pindah kelompok massal**. Pilih satu kelompok asal dari arsip dan kelompok tujuan. Santri yang sudah memiliki penempatan baru tidak ditimpa; pindahkan mereka satu per satu dari daftar santri.
+6. Untuk membagikan kabar periode baru, tekan **Bagikan info periode**. WhatsApp hanya menyiapkan teks; Admin memilih penerima dan mengirimnya secara manual.
 
-Admin bisa menyiapkan periode berikutnya dan melihat periode lain melalui filter. Portal menggunakan semester aktif dari database. Penempatan dan kelompok di periode nonaktif tersedia dalam mode baca. **Penutupan semester, pergantian periode aktif, dan kenaikan kelas atau pindah kamar massal** mengikuti Tahap 10.
+Portal menggunakan semester aktif dari database. Pengaktifan semester baru hanya menerima periode yang tanggal mulainya setelah periode aktif/arsip terakhir, untuk menjaga urutan riwayat.
 
 ### Struktur data akademik
 

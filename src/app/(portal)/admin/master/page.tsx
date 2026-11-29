@@ -2,14 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { Filter, ImagePlus, PenLine, Pencil, Search, SlidersHorizontal, UsersRound } from "lucide-react";
+import { Filter, ImagePlus, PenLine, Pencil, Search, Share2, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { APP_CONFIG } from "@/config/constants";
 import { Field, Hidden, Select, card } from "@/features/academic/master-fields";
 import { MasterForm } from "@/features/academic/master-form";
 import { GroupPanel } from "@/features/academic/master-groups";
 import { ExtraGroupPanel } from "@/features/academic/extra-groups";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { AssignmentForm, StudentForm } from "@/features/academic/student-forms";
+import { buildAcademicPeriodMessage, getWhatsAppShareUrl } from "@/features/whatsapp/messages";
 import { PortfolioMediaForm } from "@/features/portfolio/media-form";
 import { requireProfile } from "@/features/auth/session";
 import { db } from "@/lib/db";
@@ -41,7 +43,6 @@ export default async function MasterPage({ searchParams }: {
 
   const semesterId = current?.id;
   const editable = !!active && semesterId === active.id;
-  const firstActivation = !active && periods.every((period) => !period.closedAt && !period.isActive && !period.academicYear.isActive);
   const enrollmentFilter = semesterId ? { semesterId } : undefined;
   const hasEnrollmentFilters = !!enrollmentFilter && (
     !editable || !!roomIdFilter || !!classroomIdFilter || !!halaqahIdFilter
@@ -64,7 +65,7 @@ export default async function MasterPage({ searchParams }: {
       },
     } : {}),
   };
-  const [total, classrooms, rooms, halaqahs, staff, extraGroups, extraStudents, guardians, guardianLinks, signers] = await Promise.all([
+  const [total, classrooms, rooms, halaqahs, staff, extraGroups, extraStudents, guardians, guardianLinks, signers, archivedClassrooms, archivedRooms, archivedHalaqahs] = await Promise.all([
     db.student.count({ where }),
     semesterId ? db.classroom.findMany({ where: { semesterId }, orderBy: { name: "asc" } }) : [],
     semesterId ? db.room.findMany({ where: { semesterId }, include: { supervisor: { select: { id: true, displayName: true } } }, orderBy: { name: "asc" } }) : [],
@@ -101,7 +102,48 @@ export default async function MasterPage({ searchParams }: {
       select: { id: true, displayName: true, role: true, signaturePath: true },
       orderBy: { displayName: "asc" },
     }),
+    active ? db.classroom.findMany({
+      where: { semester: { closedAt: { not: null } } },
+      include: { semester: { include: { academicYear: true } }, _count: { select: { enrollments: true } } },
+      orderBy: { name: "asc" },
+    }) : [],
+    active ? db.room.findMany({
+      where: { semester: { closedAt: { not: null } } },
+      include: { semester: { include: { academicYear: true } }, _count: { select: { enrollments: true } } },
+      orderBy: { name: "asc" },
+    }) : [],
+    active ? db.halaqah.findMany({
+      where: { semester: { closedAt: { not: null } } },
+      include: { semester: { include: { academicYear: true } }, _count: { select: { enrollments: true } } },
+      orderBy: { name: "asc" },
+    }) : [],
   ]);
+  const archivedGroups = [
+    ...archivedClassrooms.map((group) => ({
+      value: `${group.semesterId}|classroom|${group.id}`,
+      label: `${group.semester.academicYear.name} · ${semesterLabel[group.semester.name]} · Kelas ${group.name} (${group._count.enrollments} santri)`,
+    })),
+    ...archivedRooms.map((group) => ({
+      value: `${group.semesterId}|room|${group.id}`,
+      label: `${group.semester.academicYear.name} · ${semesterLabel[group.semester.name]} · Kamar ${group.name} (${group._count.enrollments} santri)`,
+    })),
+    ...archivedHalaqahs.map((group) => ({
+      value: `${group.semesterId}|halaqah|${group.id}`,
+      label: `${group.semester.academicYear.name} · ${semesterLabel[group.semester.name]} · Halaqah ${group.name} (${group._count.enrollments} santri)`,
+    })),
+  ].sort((left, right) => left.label.localeCompare(right.label, "id"));
+  const formatAcademicDate = (date: Date) => new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+  const activeShareUrl = active ? getWhatsAppShareUrl(buildAcademicPeriodMessage({
+    pesantrenName: APP_CONFIG.pesantrenName,
+    academicYear: active.academicYear.name,
+    semester: semesterLabel[active.name],
+    dateRange: `${formatAcademicDate(active.startDate)} – ${formatAcademicDate(active.endDate)}`,
+  })) : null;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const pageNumber = Number.isSafeInteger(requestedPage) ? Math.min(lastPage, Math.max(1, requestedPage)) : 1;
   const students = await db.student.findMany({
@@ -155,23 +197,43 @@ export default async function MasterPage({ searchParams }: {
                 <Select label="Periode yang ditampilkan" name="semester" defaultValue={semesterId}>
                   {periods.map((period) => (
                     <option key={period.id} value={period.id}>
-                      {period.academicYear.name} · {semesterLabel[period.name]}{period.id === active?.id ? " (aktif)" : ""}
+                      {period.academicYear.name} · {semesterLabel[period.name]}{period.closedAt ? " (arsip)" : period.id === active?.id ? " (aktif)" : " (belum aktif)"}
                     </option>
                   ))}
                 </Select>
                 <Button type="submit" variant="outline">Tampilkan</Button>
               </form>
               {current && (
-                <p className="text-sm text-muted-foreground">
-                  {current.startDate.toISOString().slice(0, 10)} – {current.endDate.toISOString().slice(0, 10)}
-                  {" · "}{editable ? "Aktif" : current.closedAt ? "Arsip · hanya lihat" : "Nonaktif · hanya lihat"}
-                </p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    {current.startDate.toISOString().slice(0, 10)} – {current.endDate.toISOString().slice(0, 10)}
+                    {" · "}{editable ? "Aktif" : current.closedAt ? "Arsip · hanya lihat" : "Belum aktif"}
+                  </p>
+                  {active && current.id === active.id && activeShareUrl && (
+                    <div className="space-y-1">
+                      <Button asChild variant="outline">
+                        <a href={activeShareUrl} target="_blank" rel="noopener noreferrer">
+                          <Share2 className="size-4" aria-hidden />Bagikan info periode
+                        </a>
+                      </Button>
+                      <p className="text-xs text-muted-foreground">Teks WhatsApp disiapkan untuk dibagikan manual; tidak dikirim otomatis.</p>
+                    </div>
+                  )}
+                </div>
               )}
-              {firstActivation && semesterId && (
-                <MasterForm label="Aktifkan semester ini">
+              {current && semesterId && !current.isActive && !current.closedAt && (
+                <MasterForm label={active ? "Aktifkan & arsipkan periode berjalan" : "Aktifkan semester ini"}>
                   <Hidden name="operation" value="activate" />
                   <Hidden name="semesterId" value={semesterId} />
-                  <p className="text-sm text-muted-foreground sm:col-span-2">Aktivasi awal membuka pengisian kelompok dan penempatan untuk periode ini.</p>
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    {active
+                      ? `Periode aktif ${active.academicYear.name} · ${semesterLabel[active.name]} akan diarsipkan. Riwayat dan jurnalnya tetap tersimpan, tetapi tidak dapat diedit.`
+                      : "Aktivasi periode ini membuka pengelolaan kelompok dan penempatan santri."}
+                  </p>
+                  <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                    <input type="checkbox" name="confirmActivation" value="true" required className="mt-1 accent-teal-700" />
+                    <span>Saya memahami perubahan periode ini dan arsip lama akan tetap tersimpan.</span>
+                  </label>
                 </MasterForm>
               )}
             </>
@@ -224,6 +286,45 @@ export default async function MasterPage({ searchParams }: {
           <GroupPanel kind="room" groups={rooms.map((room) => ({ ...room, staff: room.supervisor }))} {...{ semesterId, staff, editable }} />
           <GroupPanel kind="halaqah" groups={halaqahs.map((halaqah) => ({ ...halaqah, staff: halaqah.teacher }))} {...{ semesterId, staff, editable }} />
         </div>
+      )}
+      {editable && (
+        <section className={card}>
+          <div>
+            <h2 className="text-xl font-bold">Naik kelas / pindah kelompok massal</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pilih satu kelas, kamar, atau halaqah dari semester arsip, lalu tetapkan kelompok tujuan untuk seluruh anggotanya.
+              Data lama tidak diubah; santri yang sudah memiliki penempatan di semester aktif akan dilewati.
+            </p>
+          </div>
+          {archivedGroups.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Belum ada kelompok dari semester yang diarsipkan untuk dipindahkan.</p>
+          ) : !classrooms.length && !rooms.length && !halaqahs.length ? (
+            <p className="text-sm text-muted-foreground">Buat kelompok di semester aktif sebelum memindahkan penempatan santri.</p>
+          ) : (
+            <MasterForm label="Terapkan penempatan massal">
+              <Hidden name="operation" value="bulkEnroll" />
+              <Select label="Kelompok asal · satu kelompok per proses" name="sourceSelection" defaultValue="" required>
+                <option value="" disabled>Pilih kelompok dari arsip</option>
+                {archivedGroups.map((group) => <option key={group.value} value={group.value}>{group.label}</option>)}
+              </Select>
+              <Select label="Kelas tujuan" name="classroomId" defaultValue="">
+                <option value="">Belum ditentukan</option>
+                {classrooms.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </Select>
+              <Select label="Kamar tujuan" name="roomId" defaultValue="">
+                <option value="">Belum ditentukan</option>
+                {rooms.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </Select>
+              <Select label="Halaqah tujuan" name="halaqahId" defaultValue="">
+                <option value="">Belum ditentukan</option>
+                {halaqahs.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </Select>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                Pilih setidaknya satu kelompok tujuan. Untuk mengubah penempatan yang sudah terisi, gunakan ikon edit pada daftar santri.
+              </p>
+            </MasterForm>
+          )}
+        </section>
       )}
       {semesterId && (
         <section className={card}>

@@ -11,6 +11,19 @@ class InputError extends Error {}
 const uuid = z.uuid();
 const optionalId = z.union([uuid, z.literal("")]).transform((value) => value || null);
 const groupName = z.string().trim().min(1).max(80);
+const sourceSelection = z.string().transform((value, ctx) => {
+  const [semesterId, kind, groupId, ...extra] = value.split("|");
+  const parsed = z.object({
+    semesterId: uuid,
+    kind: z.enum(["classroom", "room", "halaqah"]),
+    groupId: uuid,
+  }).safeParse({ semesterId, kind, groupId });
+  if (extra.length > 0 || !parsed.success) {
+    ctx.addIssue({ code: "custom", message: "Pilih kelompok asal yang valid." });
+    return z.NEVER;
+  }
+  return parsed.data;
+});
 const commands = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("year"),
@@ -19,7 +32,18 @@ const commands = z.discriminatedUnion("operation", [
     oddEnd: z.iso.date(),
     endDate: z.iso.date(),
   }),
-  z.object({ operation: z.literal("activate"), semesterId: uuid }),
+  z.object({
+    operation: z.literal("activate"),
+    semesterId: uuid,
+    confirmActivation: z.literal("true"),
+  }),
+  z.object({
+    operation: z.literal("bulkEnroll"),
+    sourceSelection,
+    classroomId: optionalId,
+    roomId: optionalId,
+    halaqahId: optionalId,
+  }),
   z.object({
     operation: z.literal("student"),
     studentId: optionalId,
@@ -102,18 +126,114 @@ async function createYear(tx: Transaction, input: Extract<Command, { operation: 
   });
 }
 
-async function activateFirstSemester(tx: Transaction, semesterId: string) {
-  const [semester, activeYear, activeSemester] = await Promise.all([
+async function activateSemester(tx: Transaction, semesterId: string) {
+  const [target, activeSemester, latestClosed, activeYear] = await Promise.all([
     tx.semester.findUnique({ where: { id: semesterId } }),
+    tx.semester.findFirst({ where: { isActive: true } }),
+    tx.semester.findFirst({ where: { closedAt: { not: null } }, orderBy: { endDate: "desc" }, select: { endDate: true } }),
     tx.academicYear.findFirst({ where: { isActive: true } }),
-    tx.semester.findFirst({ where: { OR: [{ isActive: true }, { closedAt: { not: null } }] } }),
   ]);
-  if (!semester || activeYear || activeSemester || semester.closedAt) {
-    throw new InputError("Aktivasi awal hanya tersedia sebelum ada periode aktif atau arsip.");
+  if (!target || target.closedAt || target.isActive) {
+    throw new InputError("Pilih semester yang belum aktif dan belum diarsipkan.");
   }
 
-  await tx.academicYear.update({ where: { id: semester.academicYearId }, data: { isActive: true } });
-  await tx.semester.update({ where: { id: semester.id }, data: { isActive: true } });
+  const latestEndDate = [activeSemester?.endDate, latestClosed?.endDate]
+    .filter((date): date is Date => date !== undefined)
+    .sort((left, right) => right.getTime() - left.getTime())[0];
+  if (latestEndDate && target.startDate <= latestEndDate) {
+    throw new InputError("Semester baru harus dimulai setelah periode aktif/arsip terakhir.");
+  }
+
+  if (activeSemester) {
+    await tx.semester.update({
+      where: { id: activeSemester.id },
+      data: { isActive: false, closedAt: new Date() },
+    });
+  }
+  if (activeYear && activeYear.id !== target.academicYearId) {
+    await tx.academicYear.update({ where: { id: activeYear.id }, data: { isActive: false } });
+  }
+  if (!activeYear || activeYear.id !== target.academicYearId) {
+    await tx.academicYear.update({ where: { id: target.academicYearId }, data: { isActive: true } });
+  }
+  await tx.semester.update({ where: { id: target.id }, data: { isActive: true } });
+}
+
+async function bulkEnroll(tx: Transaction, input: Extract<Command, { operation: "bulkEnroll" }>) {
+  if (!input.classroomId && !input.roomId && !input.halaqahId) {
+    throw new InputError("Pilih setidaknya satu kelompok tujuan.");
+  }
+
+  const [sourceSemester, targetSemester] = await Promise.all([
+    tx.semester.findFirst({
+      where: {
+        id: input.sourceSelection.semesterId,
+        isActive: false,
+        closedAt: { not: null },
+      },
+      select: { id: true },
+    }),
+    tx.semester.findFirst({
+      where: { isActive: true, closedAt: null, academicYear: { isActive: true } },
+      select: { id: true, academicYearId: true },
+    }),
+  ]);
+  if (!sourceSemester) throw new InputError("Kelompok asal harus berasal dari semester arsip.");
+  if (!targetSemester) throw new InputError("Aktifkan semester tujuan terlebih dahulu.");
+
+  const { kind, groupId } = input.sourceSelection;
+  const sourceGroup = kind === "classroom"
+    ? await tx.classroom.findFirst({ where: { id: groupId, semesterId: sourceSemester.id }, select: { id: true } })
+    : kind === "room"
+      ? await tx.room.findFirst({ where: { id: groupId, semesterId: sourceSemester.id }, select: { id: true } })
+      : await tx.halaqah.findFirst({ where: { id: groupId, semesterId: sourceSemester.id }, select: { id: true } });
+  if (!sourceGroup) throw new InputError("Kelompok asal tidak cocok dengan semester arsip yang dipilih.");
+
+  const sourceWhere: Prisma.EnrollmentWhereInput = { semesterId: sourceSemester.id };
+  if (kind === "classroom") sourceWhere.classroomId = groupId;
+  if (kind === "room") sourceWhere.roomId = groupId;
+  if (kind === "halaqah") sourceWhere.halaqahId = groupId;
+  const sourceEnrollments = await tx.enrollment.findMany({ where: sourceWhere, select: { studentId: true } });
+  const studentIds = sourceEnrollments.map(({ studentId }) => studentId);
+  if (studentIds.length === 0) throw new InputError("Kelompok asal belum memiliki santri.");
+
+  const [classroom, room, halaqah] = await Promise.all([
+    input.classroomId
+      ? tx.classroom.findFirst({ where: { id: input.classroomId, semesterId: targetSemester.id }, select: { id: true } })
+      : null,
+    input.roomId
+      ? tx.room.findFirst({ where: { id: input.roomId, semesterId: targetSemester.id }, select: { id: true } })
+      : null,
+    input.halaqahId
+      ? tx.halaqah.findFirst({ where: { id: input.halaqahId, semesterId: targetSemester.id }, select: { id: true } })
+      : null,
+  ]);
+  if ((input.classroomId && !classroom) || (input.roomId && !room) || (input.halaqahId && !halaqah)) {
+    throw new InputError("Kelompok tujuan harus berasal dari semester aktif.");
+  }
+
+  const alreadyEnrolled = await tx.enrollment.findMany({
+    where: { semesterId: targetSemester.id, studentId: { in: studentIds } },
+    select: { studentId: true },
+  });
+  const existingIds = new Set(alreadyEnrolled.map(({ studentId }) => studentId));
+  const newStudentIds = studentIds.filter((studentId) => !existingIds.has(studentId));
+  if (newStudentIds.length === 0) {
+    throw new InputError("Semua santri kelompok ini sudah memiliki penempatan di semester aktif.");
+  }
+
+  await tx.enrollment.createMany({
+    data: newStudentIds.map((studentId) => ({
+      studentId,
+      academicYearId: targetSemester.academicYearId,
+      semesterId: targetSemester.id,
+      classroomId: input.classroomId,
+      roomId: input.roomId,
+      halaqahId: input.halaqahId,
+    })),
+  });
+  const skippedCount = studentIds.length - newStudentIds.length;
+  return `Penempatan baru disimpan untuk ${newStudentIds.length} santri.${skippedCount ? ` ${skippedCount} santri yang sudah memiliki penempatan tidak diubah.` : ""}`;
 }
 
 async function saveGroup(tx: Transaction, input: Extract<Command, { operation: "group" }>) {
@@ -145,7 +265,9 @@ async function applyCommand(tx: Transaction, input: Command) {
     case "year":
       return createYear(tx, input);
     case "activate":
-      return activateFirstSemester(tx, input.semesterId);
+      return activateSemester(tx, input.semesterId);
+    case "bulkEnroll":
+      return bulkEnroll(tx, input);
     case "student": {
       const { studentId, nis, fullName } = input;
       if (studentId) await tx.student.update({ where: { id: studentId }, data: { nis, fullName } });
@@ -282,9 +404,16 @@ export async function saveMasterData(data: FormData): Promise<{ ok: boolean; mes
   if (!parsed.success) return { ok: false, message: "Periksa isian yang kosong, terlalu panjang, atau tidak valid." };
 
   try {
-    await db.$transaction((tx) => applyCommand(tx, parsed.data), {
+    const message = await db.$transaction((tx) => applyCommand(tx, parsed.data), {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     });
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/master");
+    revalidatePath("/ekstra");
+    revalidatePath("/pembinaan");
+    revalidatePath("/portfolio");
+    revalidatePath("/asrama");
+    return { ok: true, message: typeof message === "string" ? message : "Data berhasil disimpan." };
   } catch (error) {
     if (error instanceof InputError) return { ok: false, message: error.message };
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -298,11 +427,4 @@ export async function saveMasterData(data: FormData): Promise<{ ok: boolean; mes
     return { ok: false, message: "Data belum tersimpan. Coba lagi atau hubungi admin teknis." };
   }
 
-  revalidatePath("/", "layout");
-  revalidatePath("/admin/master");
-  revalidatePath("/ekstra");
-  revalidatePath("/pembinaan");
-  revalidatePath("/portfolio");
-  revalidatePath("/asrama");
-  return { ok: true, message: "Data berhasil disimpan." };
 }

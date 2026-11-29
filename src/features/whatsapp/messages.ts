@@ -124,6 +124,30 @@ export function buildAcademicEventMessage({
   ].filter(Boolean).join("\n");
 }
 
+export function buildAcademicPeriodMessage({
+  pesantrenName,
+  academicYear,
+  semester,
+  dateRange,
+}: {
+  pesantrenName: string;
+  academicYear: string;
+  semester: string;
+  dateRange: string;
+}) {
+  return [
+    "📢 _INFORMASI PERIODE AKADEMIK_",
+    `🕌 _${pesantrenName}_`,
+    "━━━━━━━━━━━━━━━━━━",
+    `📚 _Tahun Ajaran:_ \`\`\`${academicYear}\`\`\``,
+    `🗓️ _Semester:_ ${semester}`,
+    `⏰ _Periode:_ \`\`\`${dateRange}\`\`\``,
+    "",
+    "Periode akademik baru telah diaktifkan. Mohon menyesuaikan pengisian dan agenda sesuai periode ini.",
+    "_Jazakumullahu khairan._",
+  ].join("\n");
+}
+
 export function buildPortfolioMessage({
   pesantrenName,
   studentName,
