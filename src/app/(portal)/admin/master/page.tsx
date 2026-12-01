@@ -379,6 +379,9 @@ export default async function MasterPage({ searchParams }: {
                       <select
                         name="studentIds"
                         multiple
+                        defaultValue={guardianLinks
+                          .filter((link) => link.guardianId === guardian.id)
+                          .map((link) => link.studentId)}
                         size={Math.min(10, Math.max(4, extraStudents.length))}
                         className="min-h-28 rounded-xl border border-border bg-background px-3 py-2 text-sm"
                       >
@@ -386,7 +389,6 @@ export default async function MasterPage({ searchParams }: {
                           <option
                             key={student.id}
                             value={student.id}
-                            selected={guardianLinks.some((link) => link.guardianId === guardian.id && link.studentId === student.id)}
                           >
                             {student.fullName} · NIS {student.nis}
                           </option>
