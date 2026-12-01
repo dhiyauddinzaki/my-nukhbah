@@ -44,7 +44,7 @@ export function FloatingSummary({
   const columnClass = columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4";
 
   return (
-    <section className="relative z-10 mx-auto -mt-8 space-y-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:p-4">
+    <section className="floating-card relative z-10 mx-auto -mt-8 w-[calc(100%_-_2rem)] max-w-4xl space-y-3 rounded-2xl border border-border bg-card/95 p-3 backdrop-blur sm:p-4">
       <SectionHeading icon={icon} title={title} description={description} tone={tone}>
         {children}
       </SectionHeading>

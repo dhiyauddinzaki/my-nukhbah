@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Archive, BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, Sparkles, UsersRound } from "lucide-react";
@@ -25,10 +26,23 @@ export default async function ExtraPage({ searchParams }: {
   if (!canAccess(profile.role, "ekstra")) notFound();
 
   const { halaqah: halaqahParam, week: weekParam, program: programParam } = await searchParams;
-  const program = extraPrograms.some(({ value }) => value === programParam)
-    ? programParam as (typeof extraPrograms)[number]["value"]
-    : "TAHFIZH_INTENSIF";
   const period = await getActiveSemester();
+  const assignedPrograms = period
+    ? profile.role === "ADMIN"
+      ? extraPrograms.map(({ value }) => value)
+      : (await db.extraHalaqah.findMany({
+          where: { semesterId: period.id, teacherId: profile.id },
+          select: { program: true },
+          distinct: ["program"],
+        })).map(({ program }) => program)
+    : [];
+  const requestedProgram = extraPrograms.some(({ value }) => value === programParam)
+    ? programParam as (typeof extraPrograms)[number]["value"]
+    : null;
+  const program = requestedProgram && assignedPrograms.includes(requestedProgram)
+    ? requestedProgram
+    : assignedPrograms[0] ?? "TAHFIZH_INTENSIF";
+  const visiblePrograms = extraPrograms.filter(({ value }) => assignedPrograms.includes(value));
   const halaqahs = period
     ? await db.extraHalaqah.findMany({
         where: {
@@ -124,6 +138,12 @@ export default async function ExtraPage({ searchParams }: {
   const selectedWeekEntries = program === "TAHFIZH_INTENSIF" ? intensiveEntries : ummiEntries;
   const submittedStudentCount = new Set(selectedWeekEntries.map((entry) => entry.studentId)).size;
   const weeklyProgress = students.length ? Math.round(submittedStudentCount / students.length * 100) : 0;
+  const intensivePagesThisWeek = intensiveEntries.reduce((total, entry) =>
+    total + (entry.type === "ZIYADAH" && !entry.isMurajaahWeek ? entry.pagesCompleted ?? 0 : 0), 0);
+  const intensiveMurajaahCount = intensiveEntries.filter((entry) => entry.type === "MURAJAAH" || entry.isMurajaahWeek).length;
+  const intensiveTasmiCount = intensiveEntries.filter((entry) => entry.type === "TASMI").length;
+  const ummiLearningCount = ummiEntries.filter((entry) => entry.type === "LEARNING").length;
+  const ummiExamCount = ummiEntries.filter((entry) => entry.type === "EXAM").length;
 
   return (
     <div className="space-y-5">
@@ -138,7 +158,7 @@ export default async function ExtraPage({ searchParams }: {
       </section>
 
       <FloatingSummary
-        title="Ringkasan halaqah"
+        title={`Ringkasan · ${extraPrograms.find(({ value }) => value === program)?.label ?? "Program Ekstra"}`}
         description={`${selectedHalaqah?.name ?? "Belum ada halaqah"} · Pekan ${weekStartDate}`}
         icon={ClipboardCheck}
         tone="violet"
@@ -162,24 +182,33 @@ export default async function ExtraPage({ searchParams }: {
           {
             label: "Entri pekan ini",
             value: selectedWeekEntries.length,
-            note: program === "TAHFIZH_INTENSIF" ? "Ziyadah, Murajaah, dan Tasmi'" : "Pembelajaran dan ujian UMMI",
+            note: program === "TAHFIZH_INTENSIF" ? `${intensivePagesThisWeek} halaman ziyadah · ${intensiveMurajaahCount} murajaah · ${intensiveTasmiCount} tasmi'` : `${ummiLearningCount} pembelajaran · ${ummiExamCount} ujian`,
             icon: program === "TAHFIZH_INTENSIF" ? BookOpenCheck : BookOpen,
             tone: "amber",
           },
         ]}
       />
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <SectionHeading icon={Sparkles} tone="violet" eyebrow="Tahfizh Intensif · Tahsin UMMI" title="Laporan perkembangan pekanan" />
+      <section className="panel-form overflow-hidden rounded-2xl border border-border bg-card">
+        <SectionHeading icon={Sparkles} tone="violet" eyebrow={extraPrograms.find(({ value }) => value === program)?.label ?? "Program Ekstra"} title="Laporan perkembangan pekanan" />
         <div className="space-y-4 p-4 sm:p-6">
           {!period && <p className="text-sm text-muted-foreground">Belum ada semester aktif. Hubungi Admin untuk mengaktifkan periode.</p>}
           {period && (
-            <form action="/ekstra" method="get" className="grid gap-3 rounded-2xl border border-border bg-muted/30 p-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-              <label className="grid gap-1 text-sm font-semibold">Program
-                <select name="program" defaultValue={program} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm">
-                  {extraPrograms.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                </select>
-              </label>
+            <>
+            <nav aria-label="Pilih jenis program ekstra" className="flex flex-wrap gap-2 rounded-2xl border border-violet-200 bg-violet-50/60 p-2 dark:border-violet-900 dark:bg-violet-950/20">
+              {visiblePrograms.map((item) => (
+                <Link
+                  key={item.value}
+                  href={`/ekstra?${new URLSearchParams({ program: item.value, week: weekStartDate })}`}
+                  aria-current={program === item.value ? "page" : undefined}
+                  className={`inline-flex min-h-10 items-center rounded-xl px-4 text-sm font-bold transition ${program === item.value ? "bg-violet-700 text-white" : "text-violet-900 hover:bg-violet-100 dark:text-violet-100 dark:hover:bg-violet-900/50"}`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <form action="/ekstra" method="get" className="grid gap-3 rounded-2xl border border-border bg-background/70 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+              <input type="hidden" name="program" value={program} />
               {program === "TAHFIZH_INTENSIF" ? (
                 <label className="grid gap-1 text-sm font-semibold">Halaqah
                   <select name="halaqah" defaultValue={selectedHalaqah?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm" required>
@@ -204,6 +233,7 @@ export default async function ExtraPage({ searchParams }: {
                 {" · "}{selectedHalaqah.teacher.displayName} · {selectedHalaqah.members.length} santri
               </p>}
             </form>
+            </>
           )}
 
           {period && halaqahs.length === 0 && (

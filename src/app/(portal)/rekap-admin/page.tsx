@@ -11,7 +11,7 @@ import { canAccess } from "@/features/auth/permissions";
 import { requireProfile } from "@/features/auth/session";
 import { db } from "@/lib/db";
 
-const card = "rounded-2xl border border-border bg-card p-5 shadow-sm";
+const card = "panel-info rounded-2xl border border-border p-5";
 
 export default async function RekapAdminPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -166,9 +166,9 @@ export default async function RekapAdminPage({ searchParams }: {
         ]}
       />
 
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <section className="panel-form space-y-3 rounded-2xl border border-border p-4">
         <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode rekap" description="Pilih tahun ajaran dan semester untuk meninjau data." />
-        <form action="/rekap-admin" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+        <form action="/rekap-admin" method="get" className="panel-form flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-end">
           <label className="grid flex-1 gap-1 text-sm font-semibold">Tahun & semester
             <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3">
               {periods.map((item) => (

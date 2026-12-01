@@ -62,7 +62,7 @@ Migrasi `20261129192000_remove_unused_tahfidz_and_attendance_models` menghapus t
 
 | Variabel | Isi |
 | --- | --- |
-| `DATABASE_URL` | URL PostgreSQL untuk runtime. Di Vercel, gunakan transaction pooler Supabase dengan `pgbouncer=true`. |
+| `DATABASE_URL` | URL PostgreSQL untuk runtime. Di Vercel, gunakan transaction pooler Supabase dengan `pgbouncer=true`; aplikasi menetapkan `connection_limit=1`. |
 | `DIRECT_URL` | URL koneksi direct atau session pooler port 5432 untuk Prisma CLI dan migrasi. Gunakan URL dari panel **Connect**. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL Supabase. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key dari proyek yang sama. |

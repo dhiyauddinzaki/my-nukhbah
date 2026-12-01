@@ -36,8 +36,9 @@ export function MosqueHeaderScene() {
         <path className="mosque-hill mosque-hill--back" d="M0 220c75-35 142-30 214-8s117 15 179-4 86-17 127-7v59H0Z" />
         <g className="mosque-silhouette">
           <path d="M205 211h238v49H205z" />
-          <path d="M231 211v-18c0-22 17-39 38-39s38 17 38 39v18Zm81 0v-31c0-32 25-57 56-57s56 25 56 57v31Z" />
-          <path d="M270 162v-41h14v90h-14zm-5-41 12-27 12 27zm102-33h15v123h-15zm-6 0 13-30 13 30z" />
+          <path d="M231 211v-18c0-22 17-39 38-39s38 17 38 39v18Zm81 0v-35c0-27 19-49 46-56l10-17 10 17c27 7 46 29 46 56v35Z" />
+          <path d="M270 154v-20h14v77h-14zm-5-20 12-17 12 17zm137 77v-70h13l9-19 9 19v70z" />
+          <path d="M400 167h36v5h-36zm-4 14h44v5h-44z" />
           <path className="mosque-arch" d="M296 260v-28a17 17 0 0 1 34 0v28zm67 0v-24a15 15 0 0 1 30 0v24z" />
           <path d="M0 239c73-18 126-13 185 5s125 15 198-1 94-16 137-7v24H0Z" />
         </g>

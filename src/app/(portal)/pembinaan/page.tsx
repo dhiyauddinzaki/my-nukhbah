@@ -194,7 +194,7 @@ export default async function PembinaanPage({ searchParams }: {
         ]}
       />
 
-      <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <section className="panel-form mt-5 overflow-hidden rounded-2xl border border-border">
         <SectionHeading icon={House} tone="amber" eyebrow="Asrama · pembinaan keseharian" title="Jurnal Asrama" />
         <div className="space-y-4 p-4 sm:p-6">
 
@@ -253,7 +253,7 @@ export default async function PembinaanPage({ searchParams }: {
         )}
         </div>
       </section>
-      <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <section className="panel-form mt-5 overflow-hidden rounded-2xl border border-border">
         <SectionHeading icon={BookOpen} tone="teal" eyebrow="Al-Quran · ziyadah & pemeliharaan hafalan" title="Jurnal Tahfizh" />
         <div className="space-y-4 p-4 sm:p-6">
         <p className="text-sm text-muted-foreground">Catat posisi hafalan per juz dan halaman untuk setiap pekan.</p>

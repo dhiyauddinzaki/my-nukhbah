@@ -450,7 +450,7 @@ export default async function PortfolioPage({ searchParams }: {
         />
       )}
 
-      <section className={card}>
+      <section className={`panel-form ${card}`}>
         <SectionHeading icon={Filter} tone="indigo" title="Pilih santri dan bulan" description="Atur periode portfolio yang ingin ditinjau." />
         {!period && <p className="text-sm text-muted-foreground">Belum ada semester aktif.</p>}
         {profile.role === "WALI_SANTRI" && period && enrollments.length === 0 && (

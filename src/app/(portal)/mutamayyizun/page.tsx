@@ -466,9 +466,9 @@ export default async function MutamayyizunPage({ searchParams }: {
         />
       )}
 
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <section className="panel-form space-y-3 rounded-2xl border border-border p-4">
         <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode peringkat" description="Pilih semester dan bulan penilaian." />
-        <form action="/mutamayyizun" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+        <form action="/mutamayyizun" method="get" className="panel-form flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-end">
           <label className="grid flex-1 gap-1 text-sm font-semibold">
             Tahun & semester
             <select name="semester" defaultValue={period?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={periods.length === 0}>

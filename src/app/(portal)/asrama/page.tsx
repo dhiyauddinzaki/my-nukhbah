@@ -1,8 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Activity, AlertTriangle, Award, BookOpen, BookOpenCheck, CalendarDays, Camera, ChartNoAxesColumnIncreasing, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, House, ListChecks, Share2, Sparkles } from "lucide-react";
+import { AlertTriangle, Award, BookOpen, BookOpenCheck, CalendarDays, Camera, ChartNoAxesColumnIncreasing, CheckCircle2, ClipboardCheck, House, ListChecks, Share2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BarReport, PieReport } from "@/features/reports/report-charts";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { APP_CONFIG } from "@/config/constants";
@@ -11,8 +12,6 @@ import { canAccess } from "@/features/auth/permissions";
 import { requireProfile } from "@/features/auth/session";
 import { getSupabaseAdminClient } from "@/features/auth/supabase-admin";
 import { adabCriteria } from "@/features/dorm/constants";
-import { ReviewRefresh } from "@/features/dorm/review-refresh";
-import { extraPrograms } from "@/features/extras/constants";
 import { getIsoWeekValue, getWeekEnd, getWeekStart, parseIsoWeek } from "@/features/extras/week";
 import { buildDailyAbsenceMessage, buildWeeklyDormRecapMessage, getWhatsAppShareUrl } from "@/features/whatsapp/messages";
 import { db } from "@/lib/db";
@@ -55,10 +54,10 @@ export default async function AsramaPage({ searchParams }: {
   if (!canAccess(profile.role, "asrama")) notFound();
 
   const params = await searchParams;
-  const selectedView = typeof params.view === "string" ? params.view : "kelengkapan";
   const requestedRoomId = typeof params.room === "string" ? params.room : "";
   const period = await getActiveSemester();
   const today = new Date(`${todayIso()}T00:00:00.000Z`);
+  const todayDate = new Date(`${todayIso()}T00:00:00.000Z`);
   const requestedDate = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
     ? new Date(`${params.date}T00:00:00.000Z`)
     : today;
@@ -74,6 +73,23 @@ export default async function AsramaPage({ searchParams }: {
   const selectedDateText = selectedDate.toISOString().slice(0, 10);
   const dailyDate = new Date(`${selectedDateText}T00:00:00.000Z`);
   const thisWeek = getWeekStart(today);
+  const currentWeekEnd = getWeekEnd(thisWeek);
+  const progressScope = params.scope === "monthly" ? "monthly" : "semester";
+  const requestedProgressMonth = typeof params.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)
+    ? params.month
+    : todayIso().slice(0, 7);
+  const progressMonthStart = new Date(`${requestedProgressMonth}-01T00:00:00.000Z`);
+  const progressMonthEnd = new Date(Date.UTC(
+    progressMonthStart.getUTCFullYear(),
+    progressMonthStart.getUTCMonth() + 1,
+    0,
+  ));
+  const progressStart = period
+    ? progressScope === "monthly" && progressMonthStart > period.startDate ? progressMonthStart : period.startDate
+    : todayDate;
+  const progressEnd = period
+    ? new Date(Math.min(period.endDate.getTime(), todayDate.getTime(), progressScope === "monthly" ? progressMonthEnd.getTime() : Number.MAX_SAFE_INTEGER))
+    : todayDate;
   const requestedWeek = typeof params.week === "string" ? parseIsoWeek(params.week) : null;
   const weekCandidate = requestedWeek ?? getWeekStart(dailyDate);
   const selectedWeekStart = period
@@ -84,7 +100,7 @@ export default async function AsramaPage({ searchParams }: {
   const selectedWeekEnd = getWeekEnd(selectedWeekStart);
   const canSeeSensitiveRecaps = profile.role === "ADMIN" || profile.role === "KEPALA_ASRAMA";
 
-  const [rooms, absenceRows, violations, allExtraAssignments] = period
+  const [rooms, dailyAttendanceRows, violations, weeklyAchievements, allExtraAssignments] = period
     ? await Promise.all([
         db.room.findMany({
           where: {
@@ -99,7 +115,7 @@ export default async function AsramaPage({ searchParams }: {
               orderBy: { student: { fullName: "asc" } },
             },
             dormJournals: {
-              where: { date: dailyDate },
+              where: { date: todayDate },
               select: {
                 id: true,
                 presenceSubmittedAt: true,
@@ -114,7 +130,7 @@ export default async function AsramaPage({ searchParams }: {
               },
             },
             weeklyReviews: {
-              where: { weekStartDate: selectedWeekStart },
+              where: { weekStartDate: thisWeek },
               select: {
                 adabSubmittedAt: true,
                 violationsSubmittedAt: true,
@@ -125,11 +141,13 @@ export default async function AsramaPage({ searchParams }: {
           },
           orderBy: { name: "asc" },
         }),
-        canSeeSensitiveRecaps
-          ? db.dormDailyPresence.findMany({
+        db.dormDailyPresence.findMany({
               where: {
-                status: { not: "H" },
-                journal: { semesterId: period.id, date: dailyDate },
+                journal: {
+                  semesterId: period.id,
+                  date: todayDate,
+                  ...(profile.role === "MUSYRIF" ? { room: { supervisorId: profile.id } } : {}),
+                },
               },
               include: {
                 student: {
@@ -146,11 +164,10 @@ export default async function AsramaPage({ searchParams }: {
                 journal: { include: { room: { select: { name: true } } } },
               },
               orderBy: [{ status: "asc" }, { student: { fullName: "asc" } }],
-            })
-          : Promise.resolve([]),
+            }),
         canSeeSensitiveRecaps
           ? db.dormViolation.findMany({
-              where: { review: { semesterId: period.id, weekStartDate: selectedWeekStart } },
+              where: { review: { semesterId: period.id, weekStartDate: thisWeek } },
               include: {
                 student: { select: { id: true, nis: true, fullName: true } },
                 review: { include: { room: { select: { name: true } } } },
@@ -158,12 +175,22 @@ export default async function AsramaPage({ searchParams }: {
               orderBy: [{ student: { fullName: "asc" } }, { violationType: "asc" }],
             })
           : Promise.resolve([]),
+        canSeeSensitiveRecaps
+          ? db.dormAchievement.findMany({
+              where: { review: { semesterId: period.id, weekStartDate: thisWeek } },
+              include: {
+                student: { select: { id: true, nis: true, fullName: true } },
+                review: { include: { room: { select: { name: true } } } },
+              },
+              orderBy: [{ student: { fullName: "asc" } }, { title: "asc" }],
+            })
+          : Promise.resolve([]),
         db.extraStudentAssignment.findMany({
           where: { semesterId: period.id, program: "TAHFIZH_INTENSIF" },
           select: { studentId: true },
         }),
       ])
-    : [[], [], [], []];
+    : [[], [], [], [], []];
   const intensiveStudentIds = allExtraAssignments.map(({ studentId }) => studentId);
   const selectedRoomId = rooms.some((room) => room.id === requestedRoomId)
     ? requestedRoomId
@@ -276,14 +303,14 @@ export default async function AsramaPage({ searchParams }: {
   const ummiGroupIds = ummiGroups.map(({ id }) => id);
   const intensiveRosterIds = intensiveGroups.flatMap((group) => group.members.map(({ studentId }) => studentId));
   const ummiRosterIds = ummiGroups.flatMap((group) => group.members.map(({ studentId }) => studentId));
-  const [semesterPresenceJournals, semesterAdabReviews, semesterRegularEntries, semesterIntensiveEntries] = period
+  const [semesterPresenceJournals, semesterAdabReviews, semesterRegularEntries, semesterIntensiveEntries, monthlyJournalRows] = period
     ? await Promise.all([
         rooms.length
           ? db.dormJournal.findMany({
               where: {
                 semesterId: period.id,
                 roomId: { in: rooms.map(({ id }) => id) },
-                date: { gte: period.startDate, lte: period.endDate },
+                date: { gte: progressStart, lte: progressEnd },
                 presenceSubmittedAt: { not: null },
               },
               select: {
@@ -297,7 +324,7 @@ export default async function AsramaPage({ searchParams }: {
               where: {
                 semesterId: period.id,
                 roomId: { in: rooms.map(({ id }) => id) },
-                weekStartDate: { gte: getWeekStart(period.startDate), lte: period.endDate },
+                weekStartDate: { gte: getWeekStart(progressStart), lte: progressEnd },
                 adabSubmittedAt: { not: null },
               },
               select: {
@@ -320,7 +347,7 @@ export default async function AsramaPage({ searchParams }: {
           ? db.tahfidzEntry.findMany({
               where: {
                 semesterId: period.id,
-                date: { gte: period.startDate, lte: period.endDate },
+                date: { gte: progressStart, lte: progressEnd },
                 halaqahId: { in: regularGroupIds },
                 studentId: { notIn: intensiveStudentIds },
               },
@@ -331,47 +358,64 @@ export default async function AsramaPage({ searchParams }: {
           ? db.tahfizhIntensiveEntry.findMany({
               where: {
                 semesterId: period.id,
-                weekStartDate: { gte: getWeekStart(period.startDate), lte: period.endDate },
+                weekStartDate: { gte: getWeekStart(progressStart), lte: progressEnd },
                 groupId: { in: intensiveGroupIds },
               },
               select: { groupId: true, studentId: true, weekStartDate: true, type: true, pagesCompleted: true, isMurajaahWeek: true },
             })
           : Promise.resolve([]),
+        rooms.length
+          ? db.dormJournal.findMany({
+              where: {
+                semesterId: period.id,
+                roomId: { in: rooms.map(({ id }) => id) },
+                date: { gte: period.startDate, lte: todayDate },
+              },
+              select: {
+                date: true,
+                presenceSubmittedAt: true,
+                tahajjudSubmittedAt: true,
+                pagiSubmittedAt: true,
+                soreSubmittedAt: true,
+                malamSubmittedAt: true,
+              },
+            })
+          : Promise.resolve([]),
       ])
-    : [[], [], [], []];
+    : [[], [], [], [], []];
   const [regularEntries, intensiveEntries, ummiEntries] = period
     ? await Promise.all([
         regularGroupIds.length
           ? db.tahfidzEntry.findMany({
               where: {
                 semesterId: period.id,
-                date: selectedWeekStart,
+                date: thisWeek,
                 halaqahId: { in: regularGroupIds },
                 studentId: { notIn: intensiveStudentIds },
               },
-              select: { halaqahId: true, type: true },
+              select: { halaqahId: true, studentId: true, type: true, lineCount: true, fromPage: true, toPage: true },
             })
           : Promise.resolve([]),
         intensiveGroupIds.length
           ? db.tahfizhIntensiveEntry.findMany({
               where: {
                 semesterId: period.id,
-                weekStartDate: selectedWeekStart,
+                weekStartDate: thisWeek,
                 groupId: { in: intensiveGroupIds },
                 studentId: { in: intensiveRosterIds },
               },
-              select: { groupId: true, type: true },
+              select: { groupId: true, studentId: true, type: true, pagesCompleted: true, isMurajaahWeek: true },
             })
           : Promise.resolve([]),
         ummiGroupIds.length
           ? db.ummiWeeklyEntry.findMany({
               where: {
                 semesterId: period.id,
-                weekStartDate: selectedWeekStart,
+                weekStartDate: thisWeek,
                 groupId: { in: ummiGroupIds },
                 studentId: { in: ummiRosterIds },
               },
-              select: { groupId: true, type: true },
+              select: { groupId: true, studentId: true, type: true, stage: true, grade: true },
             })
           : Promise.resolve([]),
       ])
@@ -446,46 +490,73 @@ export default async function AsramaPage({ searchParams }: {
   }, 0);
   const dailyTotal = reportRooms.length * 5;
   const dailyProgress = progressPercent(dailyDone, dailyTotal);
+  const dailyPresenceSubmissions = reportRooms.filter((room) => !!room.dormJournals[0]?.presenceSubmittedAt).length;
+  const dailyAttendance = dailyAttendanceRows.reduce<Record<string, number>>((totals, row) => {
+    totals[row.status] = (totals[row.status] ?? 0) + 1;
+    return totals;
+  }, {});
+  const dailyAttendanceTotal = Object.values(dailyAttendance).reduce((sum, count) => sum + count, 0);
+  const dailyAttendanceData = [
+    { name: "Hadir", value: dailyAttendance.H ?? 0, fill: "#0f766e" },
+    { name: "Sakit", value: dailyAttendance.S ?? 0, fill: "#38bdf8" },
+    { name: "Izin", value: dailyAttendance.I ?? 0, fill: "#f59e0b" },
+    { name: "Alpa", value: dailyAttendance.A ?? 0, fill: "#ef4444" },
+  ];
   const regularTotal = regularHalaqahs.reduce((sum, group) => sum + group.enrollments.length * 3, 0);
   const regularProgress = progressPercent(regularEntries.length, regularTotal);
   const intensiveTotal = intensiveGroups.reduce((sum, group) => sum + group._count.members * 3, 0);
   const intensiveProgress = progressPercent(intensiveEntries.length, intensiveTotal);
   const ummiTotal = ummiGroups.reduce((sum, group) => sum + group._count.members * 2, 0);
   const ummiProgress = progressPercent(ummiEntries.length, ummiTotal);
-  const weeklyDone = regularEntries.length + intensiveEntries.length + ummiEntries.length;
-  const weeklyTotal = regularTotal + intensiveTotal + ummiTotal;
-  const weeklyProgress = progressPercent(weeklyDone, weeklyTotal);
-  const dailyNotifications = reportRooms
-    .map((room) => {
-      const journal = room.dormJournals[0];
-      const missing: string[] = [];
-      if (!journal?.presenceSubmittedAt) missing.push("Daftar hadir");
-      if (!journal?.tahajjudSubmittedAt) missing.push("Tahajjud + foto");
-      else if (!journal.tahajjudPhotoPath) missing.push("Foto Tahajjud");
-      if (!journal?.pagiSubmittedAt) missing.push("Pendampingan pagi + foto");
-      else if (!journal.pagiPhotoPath) missing.push("Foto kerapian pagi");
-      if (!journal?.soreSubmittedAt) missing.push("Pendampingan sore + foto");
-      else if (!journal.sorePhotoPath) missing.push("Foto kerapian sore");
-      if (!journal?.malamSubmittedAt) missing.push("Pendampingan malam + foto");
-      else if (!journal.malamPhotoPath) missing.push("Foto kerapian malam");
-      return { id: room.id, name: room.name, missing };
-    })
-    .filter((room) => room.missing.length > 0);
-  const weeklyNotifications = reportRooms
-    .map((room) => {
-      const review = room.weeklyReviews[0];
-      const missing: string[] = [];
-      const scoredStudents = review?._count.adabScores ?? 0;
-      if (!review?.adabSubmittedAt) missing.push(`Kirim Huquq Sittah (${scoredStudents}/${room._count.enrollments} santri)`);
-      else if (scoredStudents < room._count.enrollments) missing.push(`Lengkapi Huquq Sittah (${scoredStudents}/${room._count.enrollments} santri)`);
-      if (!review?.violationsSubmittedAt) missing.push("Pemeriksaan pelanggaran");
-      if (!review?.achievementsSubmittedAt) missing.push("Pemeriksaan prestasi");
-      return { id: room.id, name: room.name, missing };
-    })
-    .filter((room) => room.missing.length > 0);
-  const missingDailyItems = dailyNotifications.reduce((count, room) => count + room.missing.length, 0);
-  const missingWeeklyItems = weeklyNotifications.reduce((count, room) => count + room.missing.length, 0);
-  const allReportsComplete = reportRooms.length > 0 && missingDailyItems + missingWeeklyItems === 0;
+  const regularZiyadahCount = regularEntries.filter((entry) => entry.type === "ZIYADAH").length;
+  const regularMurajaahCount = regularEntries.filter((entry) => entry.type === "MURAJAAH").length;
+  const regularStudentCount = new Set(regularEntries.map((entry) => entry.studentId)).size;
+  const intensivePagesThisWeek = intensiveEntries.reduce((total, entry) =>
+    total + (entry.type === "ZIYADAH" && !entry.isMurajaahWeek ? entry.pagesCompleted ?? 0 : 0), 0);
+  const intensiveMurajaahCount = intensiveEntries.filter((entry) =>
+    entry.type === "MURAJAAH" || entry.isMurajaahWeek).length;
+  const intensiveTasmiCount = intensiveEntries.filter((entry) => entry.type === "TASMI").length;
+  const intensiveStudentCount = new Set(intensiveEntries.map((entry) => entry.studentId)).size;
+  const ummiLearningCount = ummiEntries.filter((entry) => entry.type === "LEARNING").length;
+  const ummiExamCount = ummiEntries.filter((entry) => entry.type === "EXAM").length;
+  const ummiStudentCount = new Set(ummiEntries.map((entry) => entry.studentId)).size;
+  const weeklyRoomDone = reportRooms.reduce((total, room) => {
+    const review = room.weeklyReviews[0];
+    return total + [
+      review?.adabSubmittedAt,
+      review?.violationsSubmittedAt,
+      review?.achievementsSubmittedAt,
+    ].filter(Boolean).length;
+  }, 0);
+  const weeklyRoomTotal = reportRooms.length * 3;
+  const weeklyRoomProgress = progressPercent(weeklyRoomDone, weeklyRoomTotal);
+  const monthlyCompletionData: { name: string; value: number }[] = [];
+  if (period && reportRooms.length > 0) {
+    const lastReportDate = new Date(Math.min(todayDate.getTime(), period.endDate.getTime()));
+    const monthCursor = new Date(Date.UTC(period.startDate.getUTCFullYear(), period.startDate.getUTCMonth(), 1));
+    while (monthCursor <= lastReportDate) {
+      const monthStartDate = new Date(monthCursor);
+      const monthEndDate = new Date(Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() + 1, 0));
+      const expectedStart = new Date(Math.max(monthStartDate.getTime(), period.startDate.getTime()));
+      const expectedEnd = new Date(Math.min(monthEndDate.getTime(), lastReportDate.getTime()));
+      const daysInRange = Math.max(0, Math.floor((expectedEnd.getTime() - expectedStart.getTime()) / 86400000) + 1);
+      const monthRows = monthlyJournalRows.filter((journal) =>
+        journal.date.getUTCFullYear() === monthCursor.getUTCFullYear()
+        && journal.date.getUTCMonth() === monthCursor.getUTCMonth());
+      const completedInputs = monthRows.reduce((total, journal) => total + [
+        journal.presenceSubmittedAt,
+        journal.tahajjudSubmittedAt,
+        journal.pagiSubmittedAt,
+        journal.soreSubmittedAt,
+        journal.malamSubmittedAt,
+      ].filter(Boolean).length, 0);
+      monthlyCompletionData.push({
+        name: new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "UTC" }).format(monthCursor),
+        value: progressPercent(completedInputs, daysInRange * reportRooms.length * 5),
+      });
+      monthCursor.setUTCMonth(monthCursor.getUTCMonth() + 1);
+    }
+  }
   const weeklyAdabCompleteRooms = reportRooms.filter((room) => {
     const review = room.weeklyReviews[0];
     return !!review?.adabSubmittedAt && review._count.adabScores >= room._count.enrollments;
@@ -500,8 +571,8 @@ export default async function AsramaPage({ searchParams }: {
   const weeklyViolationPoints = violations.reduce((total, violation) => total + violation.repetitions * violation.pointsPerOccurrence, 0);
   const weeklyShareUrl = getWhatsAppShareUrl(buildWeeklyDormRecapMessage({
     pesantrenName: APP_CONFIG.pesantrenName,
-    weekStart: formatDate(selectedWeekStart),
-    weekEnd: formatDate(selectedWeekEnd),
+    weekStart: formatDate(thisWeek),
+    weekEnd: formatDate(currentWeekEnd),
     roomCount: reportRooms.length,
     adabComplete: weeklyAdabCompleteRooms.length,
     violationsReviewed: weeklyViolationReviewedRooms.length,
@@ -516,7 +587,8 @@ export default async function AsramaPage({ searchParams }: {
     missingViolationRooms: reportRooms.filter((room) => !room.weeklyReviews[0]?.violationsSubmittedAt).map((room) => room.name),
     missingAchievementRooms: reportRooms.filter((room) => !room.weeklyReviews[0]?.achievementsSubmittedAt).map((room) => room.name),
   }));
-  const dailyAbsenceShareEntries = absenceRows.flatMap((entry) => {
+  const dailyAbsenceRows = dailyAttendanceRows.filter((entry) => entry.status !== "H");
+  const dailyAbsenceShareEntries = dailyAbsenceRows.flatMap((entry) => {
     if (entry.status === "H") return [];
     const classroomName = entry.student.enrollments[0]?.classroom?.name ?? "Kelas belum ditentukan";
     return [{
@@ -528,21 +600,18 @@ export default async function AsramaPage({ searchParams }: {
   const dailyAbsenceShareUrl = dailyAbsenceShareEntries.length > 0
     ? getWhatsAppShareUrl(buildDailyAbsenceMessage({
         pesantrenName: APP_CONFIG.pesantrenName,
-        date: formatDate(selectedDate),
+        date: formatDate(todayDate),
         entries: dailyAbsenceShareEntries,
       }))
     : null;
 
-  const linkForDate = (date: Date, view = selectedView) => `/asrama?${new URLSearchParams({
-    date: date.toISOString().slice(0, 10),
-    week: getIsoWeekValue(getWeekStart(date)),
-    view,
-  })}`;
-  const linkForWeek = (week: Date) => `/asrama?${new URLSearchParams({
+  const progressHref = (scope: "monthly" | "semester") => `/asrama?${new URLSearchParams({
+    scope,
+    month: requestedProgressMonth,
     date: selectedDateText,
-    week: getIsoWeekValue(week),
-    view: selectedView,
-  })}`;
+    week: getIsoWeekValue(selectedWeekStart),
+    room: selectedRoomId,
+  })}#rekap-akumulasi`;
 
   return (
     <div className="space-y-5">
@@ -556,222 +625,276 @@ export default async function AsramaPage({ searchParams }: {
           </p>
         </section>
 
-      <section className="relative z-10 mx-auto -mt-12 grid w-[calc(100%_-_2rem)] max-w-5xl items-center gap-4 rounded-2xl border-2 border-teal-200/80 bg-card/95 p-4 shadow-xl ring-1 ring-teal-900/10 backdrop-blur dark:border-teal-900/80 sm:-mt-14 sm:grid-cols-[auto_1fr_auto] sm:p-5">
-        <div role="img" aria-label={`Diagram lingkaran keterisian hari ini: ${dailyDone} dari ${dailyTotal} laporan, ${dailyProgress}%`} className="relative flex size-28 items-center justify-center rounded-full"
-          style={{ background: `conic-gradient(#0f766e ${dailyProgress * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
-          <div className="flex size-20 flex-col items-center justify-center rounded-full bg-card text-center">
-            <span className="text-2xl font-extrabold tabular-nums">{dailyProgress}%</span>
-            <span className="text-[10px] font-semibold text-muted-foreground">Terisi hari ini</span>
-          </div>
-        </div>
-        <div>
-          <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[.14em] text-primary"><Activity className="size-4" aria-hidden />Keterisian hari ini</p>
-          <h2 className="mt-1 text-lg font-bold">Jurnal kegiatan asrama</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{dailyDone} dari {dailyTotal} laporan tersimpan · {rooms.length} kamar dalam cakupan.</p>
-          <ProgressBar value={dailyProgress} />
-        </div>
-        <div className="flex flex-wrap gap-2 sm:justify-end">
-          <Button asChild variant="outline" className="size-10 px-0"><Link href={linkForDate(shiftDate(selectedDate, -1))} aria-label="Hari sebelumnya" title="Hari sebelumnya"><ChevronLeft className="size-4" aria-hidden /></Link></Button>
-          <Button asChild variant="outline"><Link href={linkForDate(today, "kelengkapan")}>Hari ini</Link></Button>
-          <Button asChild variant="outline" className="size-10 px-0"><Link href={linkForDate(shiftDate(selectedDate, 1))} aria-label="Hari berikutnya" title="Hari berikutnya"><ChevronRight className="size-4" aria-hidden /></Link></Button>
-        </div>
-      </section>
-      </div>
-
-      {period && canSeeSensitiveRecaps && (
-        <section aria-live="polite" className="rounded-2xl border border-amber-900/10 bg-gradient-to-br from-amber-50 via-card to-card p-4 shadow-sm dark:from-amber-950/20 sm:p-5">
+        <section className="floating-card relative z-10 mx-auto -mt-12 w-[calc(100%_-_2rem)] max-w-4xl space-y-4 rounded-2xl border border-teal-200/80 bg-card/95 p-4 backdrop-blur dark:border-teal-900/80 sm:-mt-14 sm:p-5">
           <SectionHeading
-            icon={ClipboardCheck}
-            tone={missingDailyItems + missingWeeklyItems > 0 ? "amber" : "emerald"}
-            eyebrow="Catatan untuk Kepala Asrama"
-            title={missingDailyItems + missingWeeklyItems > 0
-              ? `${missingDailyItems + missingWeeklyItems} isian masih ditunggu`
-              : allReportsComplete ? "Laporan kamar sudah lengkap" : "Belum ada kamar untuk dipantau"}
-            description={`Harian ${formatDate(selectedDate)} · Pekan ${formatDate(selectedWeekStart)}–${formatDate(selectedWeekEnd)}`}
-          >
-            {reportRooms.length > 0 && (
-              <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
-                <a href={weeklyShareUrl} target="_blank" rel="noopener noreferrer">
-                  <Share2 className="size-4" aria-hidden />Ringkasan ke Mudir
-                </a>
-              </Button>
-            )}
-            <ReviewRefresh />
-          </SectionHeading>
-
-          <div className="mt-4 grid gap-3 lg:grid-cols-2">
-            {[
-              {
-                key: "daily",
-                title: `Harian · ${formatDate(selectedDate)}`,
-                icon: CalendarDays,
-                rooms: dailyNotifications,
-                missing: missingDailyItems,
-                completeText: "Semua laporan harian sudah masuk. Kamar-kamar terpantau lengkap.",
-              },
-              {
-                key: "weekly",
-                title: `Pekanan · ${formatDate(selectedWeekStart)}–${formatDate(selectedWeekEnd)}`,
-                icon: CheckCircle2,
-                rooms: weeklyNotifications,
-                missing: missingWeeklyItems,
-                completeText: "Huquq Sittah, pemeriksaan pelanggaran, dan status prestasi sudah ditinjau.",
-              },
-            ].map((group) => {
-              const Icon = group.icon;
-              return (
-              <section key={group.key} className="rounded-xl border border-border/80 bg-card/90 p-3 sm:p-4">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 font-bold"><Icon className="size-4 text-amber-700 dark:text-amber-300" aria-hidden />{group.title}</h3>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${group.missing ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-100"}`}>
-                    {group.missing ? `${group.missing} belum lengkap` : reportRooms.length ? "Lengkap" : "—"}
-                  </span>
+            icon={CalendarDays}
+            tone="teal"
+            eyebrow={new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: APP_CONFIG.timeZone }).format(today)}
+            title="Ringkasan hari ini"
+            description={`${dailyDone}/${dailyTotal} jurnal kegiatan asrama terkirim · ${reportRooms.length} kamar terpantau`}
+          />
+          <div className="grid items-center gap-3 sm:grid-cols-[minmax(190px,.8fr)_1.2fr]">
+            <div className="min-w-0">
+              <PieReport
+                data={dailyAttendanceData}
+                centerValue={dailyAttendanceTotal}
+                centerLabel="catatan kehadiran"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Hadir", value: dailyAttendance.H ?? 0, tone: "border-teal-200 bg-teal-50/70 text-teal-900 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-100" },
+                { label: "Sakit", value: dailyAttendance.S ?? 0, tone: "border-sky-200 bg-sky-50/70 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100" },
+                { label: "Izin", value: dailyAttendance.I ?? 0, tone: "border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" },
+                { label: "Alpa", value: dailyAttendance.A ?? 0, tone: "border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100" },
+              ].map((item) => (
+                <article key={item.label} className={`rounded-xl border p-3 ${item.tone}`}>
+                  <p className="text-xs font-semibold">{item.label}</p>
+                  <p className="mt-1 text-2xl font-extrabold tabular-nums">{item.value}</p>
+                </article>
+              ))}
+              <article className="col-span-2 rounded-xl border border-border bg-background/70 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-muted-foreground">Kelengkapan jurnal harian</p>
+                  <p className="text-sm font-extrabold tabular-nums">{dailyProgress}%</p>
                 </div>
-                {group.rooms.length === 0 ? (
-                  <p className={`rounded-lg px-3 py-2 text-sm ${reportRooms.length ? "bg-emerald-50/70 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100" : "bg-muted/50 text-muted-foreground"}`}>
-                    {reportRooms.length ? group.completeText : "Belum ada kamar berpenghuni pada semester ini."}
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {group.rooms.map((room) => {
-                      const href = `/asrama?${new URLSearchParams({
-                        room: room.id,
-                        date: selectedDateText,
-                        week: getIsoWeekValue(selectedWeekStart),
-                        view: "kelengkapan",
-                      })}#rincian-input`;
-                      return (
-                        <li key={room.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-900/10 bg-amber-50/50 px-3 py-2 dark:bg-amber-950/15">
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold">{room.name}</p>
-                            <p className="text-xs leading-relaxed text-muted-foreground">{room.missing.join(" · ")}</p>
-                          </div>
-                          <Link href={href} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-teal-800 hover:bg-teal-50 dark:text-teal-200 dark:hover:bg-teal-950/50">
-                            Periksa kamar<ChevronRight className="size-4" aria-hidden />
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-              );
-            })}
+                <p className="mt-1 text-[11px] text-muted-foreground">{dailyDone} dari {dailyTotal} catatan · 5 jenis input per kamar</p>
+                <div className="mt-2"><ProgressBar value={dailyProgress} /></div>
+              </article>
+            </div>
           </div>
+          {canSeeSensitiveRecaps && (
+            <section className="panel-notice rounded-2xl border p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold">Izin hari ini</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {dailyAbsenceRows.length} santri berstatus sakit, izin, atau alpa · {dailyPresenceSubmissions}/{reportRooms.length} laporan masuk
+                  </p>
+                </div>
+                {dailyAbsenceShareUrl && (
+                  <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
+                    <a href={dailyAbsenceShareUrl} target="_blank" rel="noopener noreferrer">
+                      <Share2 className="size-4" aria-hidden />Bagikan ke Wali Kelas
+                    </a>
+                  </Button>
+                )}
+              </div>
+              {dailyAbsenceRows.length === 0 ? (
+                <p className="mt-3 rounded-xl bg-card/70 p-3 text-sm text-muted-foreground">
+                  {dailyPresenceSubmissions === 0
+                    ? "Belum ada laporan kehadiran yang dikirim hari ini."
+                    : dailyPresenceSubmissions < reportRooms.length
+                      ? `Belum ada izin pada laporan yang masuk. ${reportRooms.length - dailyPresenceSubmissions} kamar belum mengirim kehadiran.`
+                      : "Alhamdulillah, tidak ada catatan izin atau ketidakhadiran hari ini."}
+                </p>
+              ) : (
+                <ul className="mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
+                  {dailyAbsenceRows.map((entry) => (
+                    <li key={`${entry.journalId}:${entry.studentId}`} className="rounded-xl border border-border/70 bg-card/80 px-3 py-2">
+                      <p className="truncate text-sm font-bold">{entry.student.fullName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Kelas {entry.student.enrollments[0]?.classroom?.name ?? "—"} · Kamar {entry.journal.room.name} · {entry.status}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {dailyAbsenceShareUrl && <p className="mt-2 text-[11px] text-muted-foreground">Pesan WhatsApp memuat status dan kelas saja, tanpa keterangan pribadi.</p>}
+            </section>
+          )}
         </section>
-      )}
+      </div>
 
       {!period && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Belum ada semester aktif.</p>}
 
       {period && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <section className="panel-info space-y-4 rounded-2xl border border-border p-4 sm:p-5">
           <SectionHeading
-            icon={House}
+            icon={ClipboardCheck}
             tone="amber"
-            eyebrow={`Harian · ${formatDate(selectedDate)}`}
-            title="Kelengkapan Jurnal Asrama"
+            eyebrow="Harian · Pekanan · Bulanan"
+            title="Kelengkapan Input"
+            description="Pantau laporan yang sudah masuk. Rekap ini selalu memakai hari dan pekan berjalan."
           >
-            <form action="/asrama" method="get" className="flex flex-wrap items-end gap-2">
-              <input type="hidden" name="view" value={selectedView} />
-              <label className="grid gap-1 text-xs font-semibold">Pilih tanggal
-                <input type="date" name="date" defaultValue={selectedDateText}
-                  min={period.startDate.toISOString().slice(0, 10)} max={period.endDate.toISOString().slice(0, 10)}
-                  className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
-              </label>
-              <Button type="submit" variant="outline">Tampilkan</Button>
-            </form>
+            {canSeeSensitiveRecaps && reportRooms.length > 0 && (
+              <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
+                <a href={weeklyShareUrl} target="_blank" rel="noopener noreferrer">
+                  <Share2 className="size-4" aria-hidden />Bagikan ringkasan ke Mudir
+                </a>
+              </Button>
+            )}
           </SectionHeading>
-          {rooms.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada kamar dalam cakupan akses.</p> : (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {rooms.map((room) => {
-                const journal = room.dormJournals[0];
-                const done = journal
-                  ? [journal.presenceSubmittedAt, journal.tahajjudSubmittedAt, journal.pagiSubmittedAt, journal.soreSubmittedAt, journal.malamSubmittedAt].filter(Boolean).length
-                  : 0;
-                const percent = progressPercent(done, 5);
-                return (
-                  <li key={room.id} className="space-y-2 rounded-xl border border-border p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-bold">{room.name}</p>
-                        <p className="text-xs text-muted-foreground">{room.supervisor?.displayName ?? "Belum ada Murabbi"} · {room._count.enrollments} santri</p>
+          <div className="grid gap-3 xl:grid-cols-3">
+            <section className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 dark:border-amber-900/70 dark:bg-amber-950/15">
+              <SectionHeading as="h3" icon={House} tone="amber" title="Hari ini · Kamar" description={`${formatDate(todayDate)} · kelima jenis jurnal`} />
+              {reportRooms.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Belum ada kamar berpenghuni.</p> : (
+                <ul className="mt-3 divide-y divide-amber-900/10">
+                  {reportRooms.map((room) => {
+                    const journal = room.dormJournals[0];
+                    const done = journal
+                      ? [journal.presenceSubmittedAt, journal.tahajjudSubmittedAt, journal.pagiSubmittedAt, journal.soreSubmittedAt, journal.malamSubmittedAt].filter(Boolean).length
+                      : 0;
+                    const percent = progressPercent(done, 5);
+                    const href = `/asrama?${new URLSearchParams({
+                      room: room.id,
+                      date: todayIso(),
+                      week: getIsoWeekValue(thisWeek),
+                    })}#rincian-input`;
+                    return (
+                      <li key={room.id} className="py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Link href={href} className="min-w-0 truncate text-sm font-bold hover:underline">{room.name}</Link>
+                          <span className="shrink-0 text-xs font-extrabold tabular-nums">{done}/5 · {percent}%</span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{room.supervisor?.displayName ?? "Belum ada Murabbi"} · {room._count.enrollments} santri</p>
+                        <div className="mt-1.5"><ProgressBar value={percent} color={percent === 100 ? "bg-emerald-600" : "bg-amber-500"} /></div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-teal-200/80 bg-teal-50/35 p-4 dark:border-teal-900/70 dark:bg-teal-950/15">
+              <SectionHeading as="h3" icon={BookOpenCheck} tone="teal" title="Pekan ini · Halaqah & Kamar" description={`${formatDate(thisWeek)} – ${formatDate(currentWeekEnd)}`} />
+              <div className="mt-3 space-y-3">
+                {[
+                  { label: "Tahfizh reguler", done: regularEntries.length, total: regularTotal, color: "bg-teal-600" },
+                  { label: "Tahfizh Intensif", done: intensiveEntries.length, total: intensiveTotal, color: "bg-amber-600" },
+                  { label: "Tahsin UMMI", done: ummiEntries.length, total: ummiTotal, color: "bg-sky-600" },
+                  { label: "Jurnal pekanan kamar", done: weeklyRoomDone, total: weeklyRoomTotal, color: "bg-violet-600" },
+                ].map((item) => {
+                  const percentage = progressPercent(item.done, item.total);
+                  return (
+                    <div key={item.label}>
+                      <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold">{item.label}</span>
+                        <span className="font-bold tabular-nums">{item.done}/{item.total} · {percentage}%</span>
                       </div>
-                      <span className="text-sm font-bold tabular-nums">{done}/5 · {percent}%</span>
+                      <ProgressBar value={percentage} color={item.color} />
                     </div>
-                    <ProgressBar value={percent} color={percent === 100 ? "bg-emerald-600" : "bg-amber-500"} />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {period && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <SectionHeading
-            icon={BookOpenCheck}
-            tone="teal"
-            eyebrow={`Pekan · ${formatDate(selectedWeekStart)} – ${formatDate(selectedWeekEnd)}`}
-            title="Progress Pekanan"
-          >
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline"><Link href={linkForWeek(shiftDate(selectedWeekStart, -7))}><ChevronLeft className="size-4" aria-hidden />Pekan sebelumnya</Link></Button>
-              <Button asChild variant="outline"><Link href={linkForWeek(thisWeek)}>Pekan ini</Link></Button>
-              <Button asChild variant="outline"><Link href={linkForWeek(shiftDate(selectedWeekStart, 7))}>Pekan berikutnya<ChevronRight className="size-4" aria-hidden /></Link></Button>
-            </div>
-          </SectionHeading>
-          <div className="rounded-xl border border-border bg-muted/20 p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-100"><BookOpenCheck className="size-5" aria-hidden /></span>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-bold">Kelengkapan Jurnal Tahfizh</h3>
-                <p className="text-xs text-muted-foreground">Ziyadah · Murajaah · Juziyyah untuk anggota halaqah reguler</p>
+                  );
+                })}
               </div>
-              <span className="text-sm font-bold tabular-nums">{regularEntries.length}/{regularTotal} · {regularProgress}%</span>
-            </div>
-            <div className="mt-3"><ProgressBar value={regularProgress} /></div>
-            {regularHalaqahs.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Belum ada halaqah reguler dalam cakupan.</p>}
-          </div>
+            </section>
 
-          <div className="rounded-xl border border-amber-900/10 bg-amber-50/30 p-4 dark:bg-amber-950/10">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"><Sparkles className="size-5" aria-hidden /></span>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-bold">Progress Ekstra</h3>
-                <p className="text-xs text-muted-foreground">Tahfizh Intensif Nukhbatul Huffazh · Tahsin UMMI</p>
-              </div>
-              <span className="text-sm font-bold tabular-nums">{intensiveEntries.length + ummiEntries.length}/{intensiveTotal + ummiTotal} · {progressPercent(intensiveEntries.length + ummiEntries.length, intensiveTotal + ummiTotal)}%</span>
-            </div>
-            <div className="mt-3 space-y-3">
-              <ProgressBar value={progressPercent(intensiveEntries.length + ummiEntries.length, intensiveTotal + ummiTotal)} color="bg-amber-600" />
-              {extraPrograms.map((program) => {
-                const groups = program.value === "TAHFIZH_INTENSIF" ? intensiveGroups : ummiGroups;
-                const entries = program.value === "TAHFIZH_INTENSIF" ? intensiveEntries : ummiEntries;
-                const total = program.value === "TAHFIZH_INTENSIF" ? intensiveTotal : ummiTotal;
-                const done = entries.length;
-                const percent = progressPercent(done, total);
-                return (
-                  <div key={program.value} className="flex flex-wrap items-center gap-2 border-t border-amber-900/10 pt-2 text-sm">
-                    <span className="min-w-0 flex-1 font-semibold">{program.label}</span>
-                    <span className="text-xs text-muted-foreground">{groups.length} halaqah</span>
-                    <span className="font-bold tabular-nums">{done}/{total} · {percent}%</span>
-                  </div>
-                );
-              })}
-            </div>
+            <section className="rounded-2xl border border-indigo-200/80 bg-indigo-50/35 p-4 dark:border-indigo-900/70 dark:bg-indigo-950/15">
+              <SectionHeading as="h3" icon={ChartNoAxesColumnIncreasing} tone="indigo" title="Kelengkapan bulanan" description="Persentase jurnal harian per bulan sejak awal semester." />
+              {monthlyCompletionData.length > 0
+                ? <BarReport data={monthlyCompletionData} label="Kelengkapan %" maxValue={100} />
+                : <p className="mt-4 rounded-xl bg-card/70 p-3 text-sm text-muted-foreground">Grafik akan tersedia setelah periode berjalan.</p>}
+            </section>
           </div>
         </section>
       )}
 
       {period && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <section id="rekap-akumulasi" className="space-y-4 border-t-2 border-dashed border-teal-300 pt-5 dark:border-teal-900">
           <SectionHeading
             icon={ChartNoAxesColumnIncreasing}
             tone="violet"
-            title="Akumulasi perkembangan semester"
-            description={`Data tersimpan selama ${semesterLabel[period.name]} · target ziyadah ${APP_CONFIG.intensiveSemesterTargetPages} halaman.`}
+            title="Rekap Akumulasi Capaian Santri"
+            description={`Capaian santri pekan ${formatDate(thisWeek)} – ${formatDate(currentWeekEnd)}, dilanjutkan rekap bulanan atau semesteran.`}
           />
+
+          <section className="panel-info space-y-4 rounded-2xl border border-border p-4 sm:p-5">
+            <SectionHeading
+              icon={CalendarDays}
+              tone="teal"
+              eyebrow={`Pekan ini · ${formatDate(thisWeek)} – ${formatDate(currentWeekEnd)}`}
+              title="Capaian pekanan"
+              description="Akumulasi hasil belajar, murajaah, tahsin, apresiasi, dan kedisiplinan."
+            />
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                {
+                  title: "Tahfizh reguler",
+                  icon: BookOpen,
+                  tone: "border-teal-200 bg-teal-50/60 dark:border-teal-900 dark:bg-teal-950/20",
+                  metrics: [
+                    `${regularZiyadahCount} entri ziyadah`,
+                    `${regularMurajaahCount} entri murajaah`,
+                    `${regularStudentCount} santri tercatat`,
+                  ],
+                },
+                {
+                  title: "Tahfizh Intensif",
+                  icon: BookOpenCheck,
+                  tone: "border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20",
+                  metrics: [
+                    `${intensivePagesThisWeek} halaman ziyadah`,
+                    `${intensiveMurajaahCount} catatan murajaah`,
+                    `${intensiveTasmiCount} ujian tasmi' · ${intensiveStudentCount} santri`,
+                  ],
+                },
+                {
+                  title: "Tahsin UMMI",
+                  icon: Sparkles,
+                  tone: "border-sky-200 bg-sky-50/60 dark:border-sky-900 dark:bg-sky-950/20",
+                  metrics: [
+                    `${ummiLearningCount} pembelajaran`,
+                    `${ummiExamCount} ujian`,
+                    `${ummiStudentCount} santri tercatat`,
+                  ],
+                },
+                {
+                  title: "Asrama",
+                  icon: House,
+                  tone: "border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/20",
+                  metrics: [
+                    `${weeklyAdabCompleteRooms.length}/${reportRooms.length} kamar menuntaskan Huquq Sittah`,
+                    `${weeklyAchievementCount} apresiasi tercatat`,
+                    `${weeklyViolationOccurrences} pelanggaran · ${weeklyViolationPoints} poin`,
+                  ],
+                },
+              ].map(({ title, icon: Icon, tone, metrics }) => (
+                <article key={title} className={`rounded-2xl border p-3 ${tone}`}>
+                  <h3 className="flex items-center gap-2 font-bold"><Icon className="size-4" aria-hidden />{title}</h3>
+                  <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+                    {metrics.map((metric) => <li key={metric}>{metric}</li>)}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel-info space-y-4 rounded-2xl border border-border p-4 sm:p-5">
+            <SectionHeading
+              icon={ChartNoAxesColumnIncreasing}
+              tone="violet"
+              eyebrow={progressScope === "monthly" ? `Bulanan · ${new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(progressMonthStart)}` : "Semesteran"}
+              title="Rekap akumulasi perkembangan"
+              description={`Data ${progressScope === "monthly" ? "pada bulan terpilih" : `selama ${semesterLabel[period.name]}`} · target ziyadah ${APP_CONFIG.intensiveSemesterTargetPages} halaman.`}
+            >
+              <div className="flex flex-wrap items-end gap-2">
+                <nav aria-label="Rentang rekap capaian" className="flex rounded-xl border border-border bg-background p-1">
+                  <Link href={progressHref("monthly")} aria-current={progressScope === "monthly" ? "page" : undefined}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold ${progressScope === "monthly" ? "bg-violet-700 text-white" : "text-muted-foreground hover:bg-muted"}`}>
+                    Bulanan
+                  </Link>
+                  <Link href={progressHref("semester")} aria-current={progressScope === "semester" ? "page" : undefined}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold ${progressScope === "semester" ? "bg-violet-700 text-white" : "text-muted-foreground hover:bg-muted"}`}>
+                    Semesteran
+                  </Link>
+                </nav>
+                {progressScope === "monthly" && (
+                  <form action="/asrama" method="get" className="panel-form flex flex-wrap items-end gap-2 rounded-xl border p-2">
+                    <input type="hidden" name="scope" value="monthly" />
+                    <input type="hidden" name="date" value={selectedDateText} />
+                    <input type="hidden" name="week" value={getIsoWeekValue(selectedWeekStart)} />
+                    <input type="hidden" name="room" value={selectedRoomId} />
+                    <label className="grid gap-1 text-[11px] font-semibold">Bulan
+                      <input type="month" name="month" value={requestedProgressMonth}
+                        min={period.startDate.toISOString().slice(0, 7)}
+                        max={todayIso().slice(0, 7)}
+                        className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs" />
+                    </label>
+                    <Button type="submit" variant="outline" className="min-h-9 px-3 text-xs">Tampilkan</Button>
+                  </form>
+                )}
+              </div>
+            </SectionHeading>
 
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="space-y-3 rounded-xl border border-teal-900/10 bg-teal-50/30 p-3 dark:bg-teal-950/10 sm:p-4">
@@ -877,11 +1000,12 @@ export default async function AsramaPage({ searchParams }: {
               )}
             </section>
           </div>
+          </section>
         </section>
       )}
 
       {period && canSeeSensitiveRecaps && (
-        <section id="rincian-input" className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <section id="rincian-input" className="panel-info space-y-5 rounded-2xl border border-border p-4 sm:p-5">
           <SectionHeading
             icon={ClipboardCheck}
             tone="sky"
@@ -890,8 +1014,7 @@ export default async function AsramaPage({ searchParams }: {
             description="Pilih kamar, tanggal, dan pekan untuk melihat data yang sudah dikirim."
           />
 
-          <form action="/asrama" method="get" className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
-            <input type="hidden" name="view" value={selectedView} />
+          <form action="/asrama" method="get" className="panel-form grid gap-3 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
             <label className="grid gap-1 text-sm font-semibold">Kamar
               <select name="room" defaultValue={selectedRoomId} className="min-h-11 rounded-xl border border-border bg-background px-3" required>
                 {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
@@ -1039,59 +1162,48 @@ export default async function AsramaPage({ searchParams }: {
       )}
 
       {canSeeSensitiveRecaps && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <SectionHeading icon={ListChecks} tone="rose" title="Rekap asrama" description="Pilih daftar izin harian atau pelanggaran pekanan." />
-          <nav aria-label="Rekap asrama" className="flex flex-wrap gap-2">
-            <Button asChild variant={selectedView === "izin" ? undefined : "outline"}><Link href={linkForDate(selectedDate, "izin")}>Daftar Izin</Link></Button>
-            <Button asChild variant={selectedView === "pelanggaran" ? undefined : "outline"}><Link href={linkForDate(selectedDate, "pelanggaran")}>Pelanggaran pekanan</Link></Button>
-          </nav>
-          {selectedView === "izin" && (
-            <div>
-              <SectionHeading as="h3" icon={CalendarDays} tone="amber" title={`Daftar Izin · ${formatDate(selectedDate)}`}>
-                {dailyAbsenceShareUrl && (
-                  <Button asChild variant="outline" className="min-h-9 px-3 text-xs">
-                    <a href={dailyAbsenceShareUrl} target="_blank" rel="noopener noreferrer">
-                      <Share2 className="size-4" aria-hidden />Bagikan ke grup Wali Kelas
-                    </a>
-                  </Button>
-                )}
-              </SectionHeading>
-              {dailyAbsenceShareUrl && <p className="mt-1 text-xs text-muted-foreground">Pilih grup Wali Kelas yang sesuai sebelum mengirim. Keterangan pribadi tidak disertakan.</p>}
-              {absenceRows.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Tidak ada santri berstatus S, I, atau A pada tanggal ini.</p> : (
-                <ul className="mt-2 divide-y divide-border">
-                  {absenceRows.map((entry) => (
-                    <li key={`${entry.journalId}:${entry.studentId}`} className="py-3">
-                      <p className="font-semibold">{entry.student.fullName} <span className="text-xs font-normal text-muted-foreground">· {entry.student.nis}</span></p>
-                      <p className="text-sm text-muted-foreground">Kamar {entry.journal.room.name} · Status {entry.status}{entry.note ? ` · ${entry.note}` : ""}</p>
-                      {profile.role !== "KEPALA_ASRAMA" && (
-                        <Link className="text-sm font-semibold text-primary underline" href={`/portfolio?studentId=${entry.student.id}&month=${selectedDateText.slice(0, 7)}`}>Lihat portfolio santri</Link>
-                      )}
+        <section className="panel-info space-y-4 rounded-2xl border border-border p-4 sm:p-5">
+          <SectionHeading
+            icon={ListChecks}
+            tone="rose"
+            eyebrow={`Pekan ini · ${formatDate(thisWeek)} – ${formatDate(currentWeekEnd)}`}
+            title="Apresiasi & pelanggaran"
+            description="Catatan yang telah diperiksa pada pekan berjalan."
+          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="panel-notice rounded-2xl border p-4">
+              <SectionHeading as="h3" icon={Award} tone="amber" title={`Apresiasi · ${weeklyAchievements.length}`} />
+              {weeklyAchievements.length === 0 ? (
+                <p className="mt-3 rounded-xl bg-card/70 p-3 text-sm text-muted-foreground">Belum ada apresiasi tercatat pekan ini.</p>
+              ) : (
+                <ul className="mt-3 max-h-80 divide-y divide-border overflow-y-auto">
+                  {weeklyAchievements.map((entry) => (
+                    <li key={entry.id} className="py-2.5">
+                      <p className="text-sm font-bold">{entry.student.fullName} · {entry.title}</p>
+                      <p className="text-xs text-muted-foreground">Kamar {entry.review.room.name}{entry.description ? ` · ${entry.description}` : ""}</p>
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
-          )}
-          {selectedView === "pelanggaran" && (
-            <div>
-              <SectionHeading as="h3" icon={AlertTriangle} tone="rose" title={`Pelanggaran pekan ${formatDate(selectedWeekStart)} – ${formatDate(selectedWeekEnd)}`} />
-              {violations.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Belum ada pelanggaran yang dicatat pada pekan ini.</p> : (
-                <ul className="mt-2 divide-y divide-border">
+            </section>
+            <section className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-900/70 dark:bg-rose-950/15">
+              <SectionHeading as="h3" icon={AlertTriangle} tone="rose" title={`Pelanggaran · ${weeklyViolationOccurrences}`} />
+              {violations.length === 0 ? (
+                <p className="mt-3 rounded-xl bg-card/70 p-3 text-sm text-muted-foreground">Belum ada pelanggaran tercatat pekan ini.</p>
+              ) : (
+                <ul className="mt-3 max-h-80 divide-y divide-border overflow-y-auto">
                   {violations.map((entry) => (
-                    <li key={entry.id} className="py-3">
-                      <p className="font-semibold">{entry.student.fullName} <span className="text-xs font-normal text-muted-foreground">· {entry.student.nis}</span></p>
-                      <p className="text-sm text-muted-foreground">
-                        Kamar {entry.review.room.name} · {entry.violationType} · {entry.repetitions} × {entry.pointsPerOccurrence} = {entry.repetitions * entry.pointsPerOccurrence} poin
+                    <li key={entry.id} className="py-2.5">
+                      <p className="text-sm font-bold">{entry.student.fullName} · {entry.violationType}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Kamar {entry.review.room.name} · {entry.repetitions} × {entry.pointsPerOccurrence} = {entry.repetitions * entry.pointsPerOccurrence} poin
                       </p>
-                      {profile.role !== "KEPALA_ASRAMA" && (
-                        <Link className="text-sm font-semibold text-primary underline" href={`/portfolio?studentId=${entry.student.id}&month=${selectedDateText.slice(0, 7)}`}>Lihat portfolio santri</Link>
-                      )}
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
-          )}
+            </section>
+          </div>
         </section>
       )}
     </div>

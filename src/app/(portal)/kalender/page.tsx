@@ -212,9 +212,9 @@ export default async function AcademicCalendarPage({ searchParams }: {
         />
       )}
 
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <section className="panel-form space-y-3 rounded-2xl border border-border p-4">
         <SectionHeading icon={CalendarDays} tone="indigo" title="Pilih periode agenda" description="Atur tahun ajaran dan bulan yang ingin dilihat." />
-        <form action="/kalender" method="get" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
+        <form action="/kalender" method="get" className="panel-form flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-end">
           <label className="grid flex-1 gap-1 text-sm font-semibold">
             Tahun ajaran
             <select name="year" defaultValue={selectedYear?.id ?? ""} className="min-h-11 rounded-xl border border-border bg-background px-3" disabled={academicYears.length === 0}>
@@ -343,7 +343,7 @@ export default async function AcademicCalendarPage({ searchParams }: {
           </section>
 
           {profile.role === "ADMIN" && !migrationMissing && (
-            <details id="kelola" open={!!editEvent} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <details id="kelola" open={!!editEvent} className="panel-form overflow-hidden rounded-2xl border border-border">
               <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 bg-violet-100/80 px-4 dark:bg-violet-950/55 sm:px-5 [&::-webkit-details-marker]:hidden">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-white/75 text-violet-800 dark:bg-violet-900/70 dark:text-violet-100">
                   {editEvent ? <Pencil className="size-5" aria-hidden /> : <CalendarDays className="size-5" aria-hidden />}

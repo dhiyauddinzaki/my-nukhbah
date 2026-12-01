@@ -22,4 +22,4 @@ export function Hidden({ name, value }: { name: string; value: string }) {
   return <input type="hidden" name={name} value={value} />;
 }
 
-export const card = "min-w-0 space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm";
+export const card = "panel-form min-w-0 space-y-4 rounded-2xl border border-border p-5";
