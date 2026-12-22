@@ -5,7 +5,6 @@ import { AlertTriangle, Award, BookOpen, BookOpenCheck, CalendarDays, Camera, Ch
 import { Button } from "@/components/ui/button";
 import { BarReport, PieReport } from "@/features/reports/report-charts";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { APP_CONFIG } from "@/config/constants";
 import { getActiveSemester, semesterLabel } from "@/features/academic/period";
 import { canAccess } from "@/features/auth/permissions";
@@ -616,11 +615,10 @@ export default async function AsramaPage({ searchParams }: {
   return (
     <div className="space-y-5">
       <div className="relative">
-        <section className="mosque-panel relative isolate overflow-hidden rounded-3xl px-6 pb-20 pt-6 text-white sm:px-10 sm:pb-24 sm:pt-10">
-          <MosqueHeaderScene />
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
-          <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Rekap Asrama</h1>
-          <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">
+        <section className="hero asrama-hero">
+          <p className="eyebrow" style={{ color: "#a9e4dc" }}>{APP_CONFIG.name}</p>
+          <h1 className="serif" style={{ fontSize: "40px", maxWidth: "760px", marginTop: "12px" }}>Rekap Asrama</h1>
+          <p className="row g8" style={{ marginTop: "18px", color: "#d7efe9" }}>
             <CalendarDays className="size-4 shrink-0" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
           </p>
         </section>
@@ -705,6 +703,59 @@ export default async function AsramaPage({ searchParams }: {
           )}
         </section>
       </div>
+
+      {period && reportRooms.length > 0 && (
+        <section className="asrama-room-section">
+          <div className="row between wrap g12">
+            <div>
+              <p className="eyebrow" style={{ color: "var(--gold-ink)" }}>Rekap kamar</p>
+              <h2 className="serif t24 w6">Aktivitas per kamar</h2>
+            </div>
+            <span className="chip"><CalendarDays className="size-[14px]" aria-hidden />{formatDate(todayDate)}</span>
+          </div>
+          <div className="grid c3 g16 asrama-room-grid">
+            {reportRooms.map((room, index) => {
+              const journal = room.dormJournals[0];
+              const review = room.weeklyReviews[0];
+              const activity = [
+                journal?.presenceSubmittedAt,
+                journal?.tahajjudSubmittedAt,
+                journal?.pagiSubmittedAt,
+                journal?.soreSubmittedAt,
+                journal?.malamSubmittedAt,
+                review?.adabSubmittedAt,
+                review?.achievementsSubmittedAt,
+              ];
+              const done = activity.filter(Boolean).length;
+              const percent = progressPercent(done, activity.length);
+              const tone = ["teal", "amber", "indigo", "emerald", "rose", "violet"][index % 6];
+              return (
+                <Link key={room.id} href={`/asrama?room=${room.id}&date=${selectedDateText}&week=${getIsoWeekValue(selectedWeekStart)}#rincian-input`} className={`card p20 col g16 tone-${tone} asrama-room-card`}>
+                  <div className="row between top">
+                    <div className="row g12">
+                      <span className="ibox"><House className="size-5" aria-hidden /></span>
+                      <div><h3 className="w8 t16">{room.name}</h3><p className="t12 muted">{room._count.enrollments} santri · {room.supervisor?.displayName ?? "Belum ada Murabbi"}</p></div>
+                    </div>
+                    <span className="ring" style={{ "--p": percent, "--s": "56px" } as React.CSSProperties}><b className="tnum t12">{percent}%</b></span>
+                  </div>
+                  <div className="row g6">
+                    {activity.map((value, activityIndex) => (
+                      <span key={activityIndex} className={`dot-m ${value ? "ok" : ""}`} aria-label={value ? "Sudah diisi" : "Belum diisi"}>
+                        {value && <CheckCircle2 className="size-3" aria-hidden />}
+                      </span>
+                    ))}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          <p className="t12 muted row g16 wrap asrama-legend">
+            <span className="row g6"><span className="dot-m ok" />Lengkap</span>
+            <span className="row g6"><span className="dot-m" />Belum diisi</span>
+            <span>Tujuh indikator: jurnal harian dan tinjauan pekanan.</span>
+          </p>
+        </section>
+      )}
 
       {!period && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Belum ada semester aktif.</p>}
 

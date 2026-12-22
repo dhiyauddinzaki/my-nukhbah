@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { BookOpen, ChartNoAxesColumn, FileText } from "lucide-react";
 import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme";
@@ -17,38 +18,50 @@ export default async function LoginPage({ searchParams }: {
   const params = await searchParams;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-6xl items-center px-4 py-6 sm:p-8">
-      <div className="grid w-full overflow-hidden rounded-3xl border border-border bg-card shadow-xl md:grid-cols-[1fr_1.05fr]">
-        <section className="mosque-panel relative isolate flex min-h-52 flex-col justify-between gap-8 overflow-hidden px-6 py-7 text-white sm:px-10 md:min-h-[580px] md:py-12">
+    <main className="login-page">
+      <div className="login-shell">
+        <section className="login-hero hero">
           <MosqueHeaderScene />
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-white/90 p-1"><Logo /></span>
-            <span className="text-lg font-bold">{APP_CONFIG.name}</span>
+          <div className="login-brand row g12">
+            <span className="login-logo"><Logo size={48} /></span>
+            <div>
+              <p className="serif t24 w7">{APP_CONFIG.name}</p>
+              <p className="t12 login-brand-sub">{APP_CONFIG.pesantrenName}</p>
+            </div>
           </div>
-          <div className="max-w-xs">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[.19em] text-teal-200">{APP_CONFIG.pesantrenName}</p>
-            <p className="text-3xl font-bold leading-tight sm:text-4xl">Mutabaah Yaumiyyah Santri</p>
+          <div className="login-hero-copy">
+            <p className="ar login-arabic">وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا</p>
+            <h1 className="serif">Istiqamah itu dicatat, bukan diingat-ingat.</h1>
+            <p>Mutabaah yaumiyyah santri dalam satu portal: jurnal harian, target tahfizh, rekap otomatis, dan portfolio perkembangan.</p>
+          </div>
+          <div className="login-chips row wrap g12">
+            <span className="hchip"><BookOpen className="size-4" aria-hidden />Jurnal Al-Quran</span>
+            <span className="hchip"><ChartNoAxesColumn className="size-4" aria-hidden />Rekap otomatis</span>
+            <span className="hchip"><FileText className="size-4" aria-hidden />Portfolio PDF</span>
           </div>
         </section>
-        <section className="p-6 sm:p-10 md:p-12">
-          <div className="mb-8 flex justify-end"><ThemeToggle /></div>
-          <h1 className="text-3xl font-bold tracking-tight">Masuk ke {APP_CONFIG.name}</h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Gunakan akun yang diberikan oleh admin pesantren.</p>
-          {params.passwordUpdated === "1" && (
-            <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
-              Kata sandi berhasil diperbarui. Silakan masuk kembali.
-            </p>
-          )}
-          {params.reset && (
-            <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.
-            </p>
-          )}
-          <LoginForm configured={!!getSupabaseConfig()} />
-          <details className="mt-5">
-            <summary className="cursor-pointer text-sm font-semibold text-primary">Lupa kata sandi?</summary>
-            <ForgotPasswordForm configured={!!getSupabaseConfig()} />
-          </details>
+        <section className="login-form-panel">
+          <div className="login-theme-toggle"><ThemeToggle /></div>
+          <div className="login-form-content">
+            <div>
+              <p className="eyebrow login-eyebrow">Assalamu’alaikum</p>
+              <h2 className="serif login-title">Masuk ke akun Anda</h2>
+              <p className="login-description">Gunakan akun yang diberikan oleh admin pesantren.</p>
+            </div>
+            {params.passwordUpdated === "1" && (
+              <p role="status" className="login-status">Kata sandi berhasil diperbarui. Silakan masuk kembali.</p>
+            )}
+            {params.reset && (
+              <p role="alert" className="login-alert">Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.</p>
+            )}
+            <LoginForm configured={!!getSupabaseConfig()} />
+            <details className="login-reset">
+              <summary>Lupa kata sandi?</summary>
+              <ForgotPasswordForm configured={!!getSupabaseConfig()} />
+            </details>
+            <div className="alert tone-sky login-help"><p>Belum punya akun atau lupa sandi? Hubungi admin pesantren.</p></div>
+            <p className="login-copyright">© 2026 Pesantren Hidayatullah Yogyakarta</p>
+          </div>
         </section>
       </div>
     </main>

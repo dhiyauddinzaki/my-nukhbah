@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, BookOpen, CalendarDays, ChartNoAxesColumn, House, LayoutDashboard, NotebookText, Sparkles } from "lucide-react";
+import { Award, BookOpen, CalendarDays, ChartNoAxesColumn, House, LayoutDashboard, Menu, NotebookText, Sparkles, X } from "lucide-react";
 import { canAccess, sections, type AppRole, type Section } from "@/features/auth/permissions";
 import { cn } from "@/lib/utils";
 
@@ -19,20 +20,79 @@ const icons = {
 
 export function PortalNav({ role }: { role: AppRole }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
   const items = (Object.keys(sections) as Section[]).filter((item) => canAccess(role, item));
+  const primaryCount = items.length > 5 ? 4 : 5;
+  const primaryItems = items.slice(0, primaryCount);
+  const overflowItems = items.slice(primaryCount);
+  const overflowActive = overflowItems.some((item) => {
+    const href = `/${item}`;
+    return pathname === href || pathname.startsWith(href + "/");
+  });
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  const renderLink = (item: Section, mobile = false) => {
+    const href = `/${item}`;
+    const active = pathname === href || pathname.startsWith(href + "/");
+    const Icon = icons[item];
+    return (
+      <Link
+        key={item}
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(mobile ? "phone-nav-item" : "navitem", active && "on")}
+      >
+        <Icon className="size-[18px] shrink-0" aria-hidden />
+        <span>{sections[item].label}</span>
+      </Link>
+    );
+  };
+
   return (
-    <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 z-20 flex gap-1 overflow-x-auto border-t border-border bg-card px-2 pt-1 pb-[max(.25rem,env(safe-area-inset-bottom))] md:static md:flex-col md:overflow-visible md:border-0 md:p-0">
-      {items.map((item) => {
-        const href = `/${item}`;
-        const active = pathname === href || pathname.startsWith(href + "/");
-        const Icon = icons[item];
-        return (
-          <Link key={item} href={href} aria-current={active ? "page" : undefined}
-            className={cn("flex min-h-12 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-semibold leading-tight md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm", active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted")}>
-            <Icon className="size-[18px] shrink-0" aria-hidden />{sections[item].label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav aria-label="Menu utama" className="nav-items col g6 desktop-nav">
+        {items.map((item) => renderLink(item))}
+      </nav>
+
+      <nav aria-label="Menu utama phone" className="phone-nav">
+        {primaryItems.map((item) => renderLink(item, true))}
+        {overflowItems.length > 0 && (
+          <button
+            type="button"
+            className={cn("phone-nav-item", overflowActive && "on")}
+            aria-label="Buka menu navigasi lainnya"
+            aria-expanded={menuOpen}
+            aria-controls="phone-navigation-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Menu className="size-[18px]" aria-hidden />
+            <span>Menu</span>
+          </button>
+        )}
+      </nav>
+
+      {menuOpen && (
+        <>
+          <button
+            type="button"
+            className="phone-menu-backdrop"
+            aria-label="Tutup menu navigasi"
+            onClick={() => setMenuOpen(false)}
+          />
+          <section id="phone-navigation-menu" className="phone-menu-panel" aria-label="Navigasi lainnya">
+            <header className="phone-menu-header">
+              <strong>Navigasi lainnya</strong>
+              <button type="button" aria-label="Tutup menu" onClick={() => setMenuOpen(false)}>
+                <X className="size-5" aria-hidden />
+              </button>
+            </header>
+            <div className="phone-menu-list">
+              {overflowItems.map((item) => renderLink(item))}
+            </div>
+          </section>
+        </>
+      )}
+    </>
   );
 }

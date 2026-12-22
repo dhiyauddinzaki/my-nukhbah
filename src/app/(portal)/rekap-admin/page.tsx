@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BarChart3, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Heart, House, Sparkles, Users } from "lucide-react";
 import { BarReport, PieReport } from "@/features/reports/report-charts";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
+import { HayaaPageHeader } from "@/components/hayaa/layout/HayaaPageHeader";
 import { FloatingSummary } from "@/components/ui/floating-summary";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
@@ -146,12 +146,18 @@ export default async function RekapAdminPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
-        <MosqueHeaderScene />
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Rekap terpadu</p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Rekap & Grafik</h1>
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-100"><CalendarDays className="size-4" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada periode"}</p>
-      </section>
+      <HayaaPageHeader
+        eyebrow={`${APP_CONFIG.name} · Rekap terpadu`}
+        title="Rekap & Grafik"
+        description="Rekap per murabbi, per muhaffizh, dan grafik keseluruhan."
+        period={period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada periode"}
+      />
+
+      <nav className="tabs rekap-tabs" aria-label="Jenis rekap">
+        <a className="tab on" href="#rekap-keseluruhan">Keseluruhan</a>
+        <a className="tab" href="#rekap-murabbi">Per Murabbi</a>
+        <a className="tab" href="#rekap-muhaffizh">Per Muhaffizh</a>
+      </nav>
 
       <FloatingSummary
         title="Ringkasan periode"
@@ -180,7 +186,7 @@ export default async function RekapAdminPage({ searchParams }: {
         </form>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section id="rekap-keseluruhan" className="grid gap-4 lg:grid-cols-2">
         <article className={card}>
           <SectionHeading icon={House} tone="teal" title="Kehadiran asrama" description="Komposisi seluruh catatan harian." />
           <PieReport data={presenceData} />
@@ -191,8 +197,8 @@ export default async function RekapAdminPage({ searchParams }: {
         </article>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <article className={card}>
+      <section id="rekap-murabbi" className="grid gap-4 lg:grid-cols-2">
+        <article id="rekap-muhaffizh" className={card}>
           <SectionHeading icon={BookOpen} tone="amber" title="Entri Tahfizh per halaqah" description="Jumlah entri jurnal reguler." />
           <BarReport data={tahfidzReport} label="Entri" />
         </article>

@@ -25,12 +25,25 @@ export default async function MasterPage({ searchParams }: {
 }) {
   if ((await requireProfile()).role !== "ADMIN") notFound();
 
-  const { semester: selected, q, page, sort, room: roomFilter, classroom: classroomFilter, halaqah: halaqahFilter } = await searchParams;
+  const {
+    semester: selected,
+    q,
+    page,
+    sort,
+    room: roomFilter,
+    classroom: classroomFilter,
+    halaqah: halaqahFilter,
+    tab: tabParam,
+    selectedStudent: selectedStudentParam,
+  } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
   const sortValue = sort === "name-desc" ? "name-desc" : sort === "nis-asc" ? "nis-asc" : sort === "nis-desc" ? "nis-desc" : "name-asc";
   const roomIdFilter = typeof roomFilter === "string" ? roomFilter : "";
   const classroomIdFilter = typeof classroomFilter === "string" ? classroomFilter : "";
   const halaqahIdFilter = typeof halaqahFilter === "string" ? halaqahFilter : "";
+  const activeTab = typeof tabParam === "string" && ["santri", "kelas", "kamar", "halaqah", "tahfizh-intensif", "tahsin-ummi"].includes(tabParam)
+    ? tabParam as "santri" | "kelas" | "kamar" | "halaqah" | "tahfizh-intensif" | "tahsin-ummi"
+    : "santri";
   const requestedPage = typeof page === "string" ? Number(page) : 1;
   const [periods, active] = await Promise.all([
     db.semester.findMany({ include: { academicYear: true }, orderBy: { startDate: "desc" } }),
@@ -66,7 +79,7 @@ export default async function MasterPage({ searchParams }: {
       },
     } : {}),
   };
-  const [total, classrooms, rooms, halaqahs, staff, extraGroups, extraStudents, guardians, guardianLinks, signers, archivedClassrooms, archivedRooms, archivedHalaqahs] = await Promise.all([
+  const [total, classrooms, rooms, halaqahs, staff, extraGroups, extraStudents, guardians, guardianLinks, signers, archivedClassrooms, archivedRooms, archivedHalaqahs, placedCount] = await Promise.all([
     db.student.count({ where }),
     semesterId ? db.classroom.findMany({ where: { semesterId }, orderBy: { name: "asc" } }) : [],
     semesterId ? db.room.findMany({ where: { semesterId }, include: { supervisor: { select: { id: true, displayName: true } } }, orderBy: { name: "asc" } }) : [],
@@ -118,6 +131,12 @@ export default async function MasterPage({ searchParams }: {
       include: { semester: { include: { academicYear: true } }, _count: { select: { enrollments: true } } },
       orderBy: { name: "asc" },
     }) : [],
+    semesterId ? db.student.count({
+      where: {
+        ...where,
+        enrollments: { some: { semesterId } },
+      },
+    }) : 0,
   ]);
   const archivedGroups = [
     ...archivedClassrooms.map((group) => ({
@@ -169,6 +188,11 @@ export default async function MasterPage({ searchParams }: {
       },
     },
   });
+  const selectedStudent = typeof selectedStudentParam === "string"
+    ? students.find((student) => student.id === selectedStudentParam) ?? null
+    : null;
+  const selectedAssignment = selectedStudent?.enrollments[0];
+  const selectedExtraAssignment = selectedStudent?.extraAssignments[0];
 
   function pageLink(target: number) {
     return route + "?" + new URLSearchParams({
@@ -178,19 +202,59 @@ export default async function MasterPage({ searchParams }: {
       room: roomIdFilter,
       classroom: classroomIdFilter,
       halaqah: halaqahIdFilter,
+      tab: "santri",
+      selectedStudent: typeof selectedStudentParam === "string" ? selectedStudentParam : "",
       page: String(target),
+    });
+  }
+
+  function tabLink(tab: typeof activeTab, studentId?: string | null) {
+    return route + "?" + new URLSearchParams({
+      semester: semesterId ?? "",
+      q: query,
+      sort: sortValue,
+      room: roomIdFilter,
+      classroom: classroomIdFilter,
+      halaqah: halaqahIdFilter,
+      tab,
+      selectedStudent: studentId === null ? "" : studentId ?? selectedStudent?.id ?? "",
     });
   }
 
   return (
     <div className="space-y-5">
-      <header>
-        <Link href="/admin" className="text-sm font-semibold text-muted-foreground">← Dashboard Admin</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Master data</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Kelola periode akademik dan penempatan santri.</p>
+      <header className="master-header">
+        <div>
+          <Link href="/admin" className="master-back">← Dashboard Admin</Link>
+          <p className="eyebrow master-eyebrow">Data pokok pesantren</p>
+          <h1 className="serif master-title">Master Data</h1>
+          <p className="master-description">Kelola santri, kelas, kamar, halaqah, dan periode akademik.</p>
+        </div>
+        <div className="row g8 wrap">
+          <Button asChild variant="outline"><Link href="#santri-list"><UsersRound className="size-4" aria-hidden />Daftar santri</Link></Button>
+          {editable && <Button asChild><Link href="#santri-list"><Pencil className="size-4" aria-hidden />Kelola penempatan</Link></Button>}
+        </div>
       </header>
+      <div className="grid c4 g16 master-stat-grid">
+        <article className="card p20 row g12 tone-teal">
+          <span className="ibox"><UsersRound className="size-5" aria-hidden /></span>
+          <div><p className="stat-n tnum" style={{ fontSize: "28px" }}>{total}</p><p className="t12 muted w6">Total santri</p></div>
+        </article>
+        <article className="card p20 row g12 tone-emerald">
+          <span className="ibox"><Pencil className="size-5" aria-hidden /></span>
+          <div><p className="stat-n tnum" style={{ fontSize: "28px" }}>{placedCount}</p><p className="t12 muted w6">Sudah ditempatkan</p></div>
+        </article>
+        <article className="card p20 row g12 tone-rose">
+          <span className="ibox"><SlidersHorizontal className="size-5" aria-hidden /></span>
+          <div><p className="stat-n tnum" style={{ fontSize: "28px" }}>{Math.max(0, total - placedCount)}</p><p className="t12 muted w6">Belum ditempatkan</p></div>
+        </article>
+        <article className="card p20 row g12 tone-amber">
+          <span className="ibox"><CalendarDays className="size-5" aria-hidden /></span>
+          <div><p className="w8 t16">{current?.academicYear.name ?? "—"}</p><p className="t12 muted w6">{current ? `${semesterLabel[current.name]} · ${editable ? "aktif" : "periode"}` : "Belum ada periode"}</p></div>
+        </article>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className={card}>
+        <section id="santri-list" className={card}>
           <SectionHeading icon={CalendarDays} tone="indigo" title="Tahun ajaran dan semester" />
           {periods.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada tahun ajaran.</p> : (
             <>
@@ -281,13 +345,6 @@ export default async function MasterPage({ searchParams }: {
           </MasterForm>
         </section>
       </div>
-      {semesterId && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <GroupPanel kind="classroom" groups={classrooms} {...{ semesterId, staff, editable }} />
-          <GroupPanel kind="room" groups={rooms.map((room) => ({ ...room, staff: room.supervisor }))} {...{ semesterId, staff, editable }} />
-          <GroupPanel kind="halaqah" groups={halaqahs.map((halaqah) => ({ ...halaqah, staff: halaqah.teacher }))} {...{ semesterId, staff, editable }} />
-        </div>
-      )}
       {editable && (
         <section className={card}>
           <SectionHeading
@@ -324,34 +381,6 @@ export default async function MasterPage({ searchParams }: {
               </p>
             </MasterForm>
           )}
-        </section>
-      )}
-      {semesterId && (
-        <section className={card}>
-          <SectionHeading
-            icon={UsersRound}
-            tone="violet"
-            title="Program ekstra dan anggota"
-            description="Atur halaqah khusus, Muhaffizh, dan roster santri secara terpisah dari halaqah reguler."
-          />
-          <div className="grid gap-4 xl:grid-cols-2">
-            <ExtraGroupPanel
-              semesterId={semesterId}
-              program="TAHFIZH_INTENSIF"
-              groups={extraGroups.filter((group) => group.program === "TAHFIZH_INTENSIF")}
-              staff={staff}
-              students={extraStudents}
-              editable={editable}
-            />
-            <ExtraGroupPanel
-              semesterId={semesterId}
-              program="TAHSIN_UMMI"
-              groups={extraGroups.filter((group) => group.program === "TAHSIN_UMMI")}
-              staff={staff}
-              students={extraStudents}
-              editable={editable}
-            />
-          </div>
         </section>
       )}
       <section className={card}>
@@ -405,8 +434,46 @@ export default async function MasterPage({ searchParams }: {
           </div>
         )}
       </section>
-      <section className={card}>
-        <SectionHeading icon={GraduationCap} tone="teal" title={`Santri dan penempatan · ${total}`} />
+      <section id="santri-list" className="master-data-section">
+        <nav className="tabs master-tabs" aria-label="Jenis data master">
+          {[
+            ["santri", "Santri"],
+            ["kelas", "Kelas"],
+            ["kamar", "Kamar"],
+            ["halaqah", "Halaqah"],
+            ["tahfizh-intensif", "Tahfizh Intensif"],
+            ["tahsin-ummi", "Tahsin UMMI"],
+          ].map(([tab, label]) => (
+            <Link key={tab} href={tabLink(tab as typeof activeTab)} className={`tab ${activeTab === tab ? "on" : ""}`} aria-current={activeTab === tab ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        {activeTab !== "santri" && (
+          <div className="master-group-content">
+            {activeTab === "kelas" && semesterId && <GroupPanel kind="classroom" groups={classrooms} {...{ semesterId, staff, editable }} />}
+            {activeTab === "kamar" && semesterId && <GroupPanel kind="room" groups={rooms.map((room) => ({ ...room, staff: room.supervisor }))} {...{ semesterId, staff, editable }} />}
+            {activeTab === "halaqah" && semesterId && <GroupPanel kind="halaqah" groups={halaqahs.map((halaqah) => ({ ...halaqah, staff: halaqah.teacher }))} {...{ semesterId, staff, editable }} />}
+            {activeTab === "tahfizh-intensif" && semesterId && (
+              <ExtraGroupPanel semesterId={semesterId} program="TAHFIZH_INTENSIF"
+                groups={extraGroups.filter((group) => group.program === "TAHFIZH_INTENSIF")}
+                staff={staff} students={extraStudents} editable={editable} />
+            )}
+            {activeTab === "tahsin-ummi" && semesterId && (
+              <ExtraGroupPanel semesterId={semesterId} program="TAHSIN_UMMI"
+                groups={extraGroups.filter((group) => group.program === "TAHSIN_UMMI")}
+                staff={staff} students={extraStudents} editable={editable} />
+            )}
+          </div>
+        )}
+
+        {activeTab === "santri" && (
+          <div className="master-table-layout">
+            <section className="master-table-card">
+              <div className="master-table-heading">
+                <div><p className="eyebrow master-eyebrow">Daftar santri</p><h2 className="serif t24 w6">Santri dan penempatan · {total}</h2></div>
+              </div>
         {(editable || !semesterId) && (
           <details>
             <summary className="cursor-pointer py-2 text-sm font-semibold">Tambah santri</summary>
@@ -420,6 +487,7 @@ export default async function MasterPage({ searchParams }: {
           </summary>
           <form action={route} method="get" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <Hidden name="semester" value={semesterId ?? ""} />
+            <Hidden name="tab" value="santri" />
             <label className="grid gap-1 text-xs font-semibold sm:col-span-2 lg:col-span-1">
               Cari nama atau NIS
               <div className="flex gap-2">
@@ -447,51 +515,100 @@ export default async function MasterPage({ searchParams }: {
             <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
               <Button type="submit" variant="outline" className="min-h-10"><Filter className="size-4" />Terapkan</Button>
               <Button asChild variant="outline" className="min-h-10">
-                <Link href={semesterId ? `${route}?semester=${semesterId}` : route}>Reset</Link>
+                <Link href={semesterId ? `${route}?semester=${semesterId}&tab=santri` : `${route}?tab=santri`}>Reset</Link>
               </Button>
             </div>
           </form>
         </details>
         {students.length === 0 && <p className="text-sm text-muted-foreground">Belum ada santri untuk ditampilkan.</p>}
-        <ul className="divide-y divide-border">
-          {students.map((student) => {
-            const assignment = student.enrollments[0];
-            const extraAssignment = student.extraAssignments[0];
-            return (
-              <li key={student.id} className="py-1">
-                <details className="group">
-                  <summary aria-label={`Ubah data ${student.fullName}`} className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{student.fullName}</span>
-                    <span className="hidden max-w-[55%] truncate text-xs text-muted-foreground sm:block">
-                      NIS {student.nis}{assignment
-                        ? ` · ${assignment.classroom?.name ?? "—"} · ${assignment.room?.name ?? "—"} · ${assignment.halaqah?.name ?? "—"}`
-                        : " · Belum ada penempatan"}{extraAssignment ? ` · Ekstra ${extraAssignment.group.name}` : ""}
-                    </span>
-                    {(editable || !semesterId) && <Pencil className="size-4 shrink-0 text-teal-700" aria-hidden />}
-                  </summary>
-                  {(editable || !semesterId) && (
-                    <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2">
-                      <StudentForm student={student} />
-                      {semesterId && editable && (
-                        <AssignmentForm studentId={student.id} {...{ semesterId, assignment, classrooms, rooms, halaqahs }} />
-                      )}
-                      <div className="rounded-lg border border-border bg-card p-3">
-                        <p className="mb-2 text-xs font-semibold text-muted-foreground">Foto santri · {student.portraitPath ? "tersedia" : "belum diunggah"}</p>
-                        <PortfolioMediaForm kind="studentPortrait" targetId={student.id} label="Pilih foto" />
-                      </div>
-                    </div>
-                  )}
-                </details>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="master-table-wrap">
+          <table className="tbl master-table">
+            <thead>
+              <tr><th><input type="checkbox" aria-label="Pilih semua santri" /></th><th>Santri</th><th>NIS</th><th>Kelas</th><th>Kamar</th><th>Halaqah</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              {students.map((student) => {
+                const assignment = student.enrollments[0];
+                const extraAssignment = student.extraAssignments[0];
+                const isSelected = selectedStudent?.id === student.id;
+                return (
+                  <tr key={student.id} className={isSelected ? "sel" : undefined}>
+                    <td><input type="checkbox" aria-label={`Pilih ${student.fullName}`} /></td>
+                    <td>
+                      <Link href={tabLink("santri", student.id)} className="master-student-link">
+                        <span className="av sm tone-teal">{student.fullName.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span>
+                        <span className="w7">{student.fullName}</span>
+                      </Link>
+                    </td>
+                    <td className="tnum">{student.nis}</td>
+                    <td>{assignment?.classroom?.name ?? "—"}</td>
+                    <td>{assignment?.room?.name ?? "—"}</td>
+                    <td>{assignment?.halaqah?.name ?? extraAssignment?.group.name ?? "—"}</td>
+                    <td>
+                      <span className={`badge ${assignment?.classroomId && assignment.roomId && assignment.halaqahId ? "tone-emerald" : assignment ? "tone-amber" : "tone-rose"}`}>
+                        {assignment?.classroomId && assignment.roomId && assignment.halaqahId ? "Ditempatkan" : assignment ? "Sebagian" : "Belum ditempatkan"}
+                      </span>
+                    </td>
+                    <td><Link href={tabLink("santri", student.id)} aria-label={`Edit ${student.fullName}`}><Pencil className="size-4 muted" aria-hidden /></Link></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         {lastPage > 1 && (
           <nav aria-label="Halaman daftar santri" className="flex flex-wrap items-center gap-3 text-sm">
             {pageNumber > 1 && <Button variant="outline" asChild><Link href={pageLink(pageNumber - 1)}>Sebelumnya</Link></Button>}
             <span>Halaman {pageNumber} dari {lastPage}</span>
             {pageNumber < lastPage && <Button variant="outline" asChild><Link href={pageLink(pageNumber + 1)}>Berikutnya</Link></Button>}
           </nav>
+        )}
+            </section>
+
+            {selectedStudent && (
+              <aside className="master-placement-card">
+                <div className="master-placement-header">
+                  <div><p className="eyebrow master-eyebrow">Edit / penempatan</p><h2 className="serif t20 w6">Penempatan santri</h2></div>
+                  <Link href={tabLink("santri", null)} aria-label="Tutup form penempatan" className="master-close">×</Link>
+                </div>
+                <div className="master-selected-student">
+                  <span className="av tone-indigo">{selectedStudent.fullName.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span>
+                  <div><p className="w7">{selectedStudent.fullName}</p><p className="t12 muted">NIS {selectedStudent.nis}</p></div>
+                </div>
+                <div className="master-extra-program">
+                  <span className="label">Program ekstra</span>
+                  <div className="row g8 wrap">
+                    {selectedExtraAssignment ? (
+                      <span className={`chip on ${selectedExtraAssignment.group.program === "TAHFIZH_INTENSIF" ? "tone-amber" : "tone-sky"}`}>
+                        {selectedExtraAssignment.group.program === "TAHFIZH_INTENSIF" ? "Tahfizh Intensif" : "Tahsin UMMI"}
+                      </span>
+                    ) : <span className="chip">Belum dipilih</span>}
+                  </div>
+                </div>
+                {(editable || !semesterId) ? (
+                  <div className="master-placement-forms">
+                    <StudentForm student={selectedStudent} />
+                    {semesterId && editable && (
+                      <AssignmentForm
+                        studentId={selectedStudent.id}
+                        semesterId={semesterId}
+                        assignment={selectedAssignment}
+                        classrooms={classrooms}
+                        rooms={rooms}
+                        halaqahs={halaqahs}
+                      />
+                    )}
+                    <div className="master-photo-form">
+                      <p className="t12 muted">Foto santri · {selectedStudent.portraitPath ? "tersedia" : "belum diunggah"}</p>
+                      <PortfolioMediaForm kind="studentPortrait" targetId={selectedStudent.id} label="Pilih foto" />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="master-empty">Periode ini hanya dapat dilihat.</p>
+                )}
+              </aside>
+            )}
+          </div>
         )}
       </section>
     </div>
