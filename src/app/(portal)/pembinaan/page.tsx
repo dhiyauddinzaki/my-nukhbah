@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
+import { HayaaPageHeader } from "@/components/hayaa/layout/HayaaPageHeader";
 import { BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, House, UsersRound } from "lucide-react";
 import { FloatingSummary } from "@/components/ui/floating-summary";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -151,14 +151,11 @@ export default async function PembinaanPage({ searchParams }: {
 
   return (
     <>
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-10 sm:pb-20">
-        <MosqueHeaderScene />
-        <p className="mb-4 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name}</p>
-        <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-5xl">Ruang Pembinaan</h1>
-        <p className="mt-5 flex items-center gap-2 text-sm text-slate-100">
-          <CalendarDays className="size-4 shrink-0" aria-hidden />{period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
-        </p>
-      </section>
+      <HayaaPageHeader
+        title="Ruang Pembinaan"
+        description="Jurnal setoran ziyadah dan murajaah harian per halaqah."
+        period={period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
+      />
 
       <FloatingSummary
         title="Ringkasan pengisian"

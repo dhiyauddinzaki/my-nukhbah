@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
+import { HayaaPageHeader } from "@/components/hayaa/layout/HayaaPageHeader";
 import {
   Award,
   BookOpenCheck,
@@ -75,7 +75,7 @@ function LeaderboardCard({ board }: { board: Leaderboard }) {
   const Icon = board.icon;
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <article id={`leaderboard-${board.title.toLowerCase().replace(/[^a-z0]+/g, "-")}`} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <SectionHeading
         icon={Icon}
         tone={board.tone}
@@ -107,6 +107,37 @@ function LeaderboardCard({ board }: { board: Leaderboard }) {
         </ol>
       )}
     </article>
+  );
+}
+
+function MutamayyizunPodium({ board }: { board: Leaderboard }) {
+  const leaders = getTopThree(board.entries, board.direction);
+  if (leaders.length === 0) return null;
+  const order = leaders.length >= 3 ? [leaders[1], leaders[0], leaders[2]] : leaders;
+
+  return (
+    <section className="card p24 mutamayyizun-podium">
+      <div className="row g12">
+        <span className="ibox tone-amber"><Trophy className="size-5" aria-hidden /></span>
+        <div><h2 className="w8 t18">Tiga terbaik · {board.title}</h2><p className="t13 muted">{board.subtitle}</p></div>
+      </div>
+      <div className="mutamayyizun-podium-grid">
+        {order.map((entry) => {
+          const rank = entry.rank;
+          return (
+            <div key={entry.id} className={`mutamayyizun-podium-place mutamayyizun-rank-${rank}`}>
+              <span className="av xl tone-amber">{entry.name.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span>
+              <p className="w8">{entry.name}</p>
+              <p className="t12 muted">{entry.nis} · Kamar {entry.room}</p>
+              <div className="mutamayyizun-podium-base">
+                <span className="serif">{rank}</span>
+                <span className="t13 w7 tnum">{entry.metric}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -409,17 +440,12 @@ export default async function MutamayyizunPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
-        <MosqueHeaderScene />
-        <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">
-          <Trophy className="size-4" aria-hidden />{APP_CONFIG.name} · apresiasi santri
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Mutamayyizun</h1>
-        <p className="mt-3 flex items-center gap-2 text-sm text-slate-100">
-          <CalendarDays className="size-4" aria-hidden />
-          {period ? `${period.academicYear.name} · ${semesterLabel[period.name]} · ${monthLabel}` : "Belum ada periode akademik"}
-        </p>
-      </section>
+      <HayaaPageHeader
+        eyebrow={`${APP_CONFIG.name} · apresiasi santri`}
+        title="Mutamayyizun"
+        description="Peringkat bulanan santri terbaik pada setiap kategori."
+        period={period ? `${period.academicYear.name} · ${semesterLabel[period.name]} · ${monthLabel}` : "Belum ada periode akademik"}
+      />
 
       {period && (
         <FloatingSummary
@@ -513,6 +539,14 @@ export default async function MutamayyizunPage({ searchParams }: {
               {profile.role === "ADMIN" && <Button asChild className="min-h-9 px-3 text-xs"><Link href="/pembinaan?frequency=weekly">Catat Reward</Link></Button>}
             </div>
           </aside>
+
+          <nav className="tabs mutamayyizun-tabs" aria-label="Kategori peringkat">
+            {boards.map((board) => (
+              <a key={board.title} className="tab" href={`#leaderboard-${board.title.toLowerCase().replace(/[^a-z0]+/g, "-")}`}>{board.title}</a>
+            ))}
+          </nav>
+
+          <MutamayyizunPodium board={boards[0]} />
 
           <section className="grid gap-4 xl:grid-cols-2">
             {boards.map((board) => <LeaderboardCard key={board.title} board={board} />)}

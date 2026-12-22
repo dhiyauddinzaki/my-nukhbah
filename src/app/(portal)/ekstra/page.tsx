@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Archive, BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, Sparkles, UsersRound } from "lucide-react";
 import { FloatingSummary } from "@/components/ui/floating-summary";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -147,11 +146,10 @@ export default async function ExtraPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
-        <MosqueHeaderScene />
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">{APP_CONFIG.name} · Program pekanan</p>
-        <h1 className="max-w-[85%] text-3xl font-bold tracking-tight sm:text-4xl">Jurnal Ekstra</h1>
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-100">
+      <section className="hero extra-hero">
+        <p className="eyebrow" style={{ color: "#a9e4dc" }}>{APP_CONFIG.name} · Program pekanan</p>
+        <h1 className="serif" style={{ fontSize: "40px", maxWidth: "760px", marginTop: "12px" }}>Jurnal Ekstra</h1>
+        <p className="row g8" style={{ marginTop: "18px", color: "#d7efe9" }}>
           <CalendarDays className="size-4 shrink-0" aria-hidden />
           {period ? `${period.academicYear.name} · ${semesterLabel[period.name]}` : "Belum ada semester aktif"}
         </p>
@@ -189,19 +187,20 @@ export default async function ExtraPage({ searchParams }: {
         ]}
       />
 
+      <div className="extra-layout">
       <section className="panel-form overflow-hidden rounded-2xl border border-border bg-card">
         <SectionHeading icon={Sparkles} tone="violet" eyebrow={extraPrograms.find(({ value }) => value === program)?.label ?? "Program Ekstra"} title="Laporan perkembangan pekanan" />
         <div className="space-y-4 p-4 sm:p-6">
           {!period && <p className="text-sm text-muted-foreground">Belum ada semester aktif. Hubungi Admin untuk mengaktifkan periode.</p>}
           {period && (
             <>
-            <nav aria-label="Pilih jenis program ekstra" className="flex flex-wrap gap-2 rounded-2xl border border-violet-200 bg-violet-50/60 p-2 dark:border-violet-900 dark:bg-violet-950/20">
+            <nav aria-label="Pilih jenis program ekstra" className="tabs extra-tabs">
               {visiblePrograms.map((item) => (
                 <Link
                   key={item.value}
                   href={`/ekstra?${new URLSearchParams({ program: item.value, week: weekStartDate })}`}
                   aria-current={program === item.value ? "page" : undefined}
-                  className={`inline-flex min-h-10 items-center rounded-xl px-4 text-sm font-bold transition ${program === item.value ? "bg-violet-700 text-white" : "text-violet-900 hover:bg-violet-100 dark:text-violet-100 dark:hover:bg-violet-900/50"}`}
+                  className={`tab row g8 ${program === item.value ? "on" : ""}`}
                 >
                   {item.label}
                 </Link>
@@ -288,6 +287,29 @@ export default async function ExtraPage({ searchParams }: {
           )}
         </div>
       </section>
+      <aside className="col g16">
+        <div className="card p24 col g16 tone-amber extra-target-card">
+          <p className="eyebrow" style={{ color: "var(--t-ink)" }}>{program === "TAHFIZH_INTENSIF" ? "Target semester" : "Cakupan pekanan"}</p>
+          <span className="ring" style={{ "--p": weeklyProgress, "--s": "132px" } as React.CSSProperties}><b className="stat-n tnum" style={{ fontSize: "30px" }}>{weeklyProgress}%</b></span>
+          <div className="ta-c">
+            <p className="stat-n tnum" style={{ fontSize: "26px" }}>
+              {program === "TAHFIZH_INTENSIF" ? `${intensivePagesThisWeek}` : `${submittedStudentCount}`}
+              <span className="muted t13 w6">{program === "TAHFIZH_INTENSIF" ? ` / ${APP_CONFIG.intensiveSemesterTargetPages} halaman` : ` / ${students.length} santri`}</span>
+            </p>
+            <p className="t12 muted" style={{ marginTop: "2px" }}>{program === "TAHFIZH_INTENSIF" ? "Halaman ziyadah pekan ini" : "Santri dengan jurnal pekan ini"}</p>
+          </div>
+          <div className="orn" style={{ width: "100%" }} />
+          <div className="row between" style={{ width: "100%" }}>
+            <span className="t13 muted">Kelengkapan input</span><span className="w8 tnum">{submittedStudentCount}/{students.length}</span>
+          </div>
+          <div className="bar lg" style={{ width: "100%" }}><i style={{ width: `${weeklyProgress}%` }} /></div>
+        </div>
+        <div className="alert tone-sky">
+          <BookOpenCheck className="size-5" aria-hidden />
+          <p className="t13">Santri dengan jurnal belum lengkap ditandai agar muhaffizh dapat menindaklanjuti sebelum pekan berakhir.</p>
+        </div>
+      </aside>
+      </div>
 
       {period && selectedHalaqah && program === "TAHFIZH_INTENSIF" && intensiveHistory.length > 0 && (
         <details className="rounded-2xl border border-border bg-card shadow-sm">

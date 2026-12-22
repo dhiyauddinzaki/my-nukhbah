@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MosqueHeaderScene } from "@/components/mosque-header-scene";
 import { Prisma } from "@prisma/client";
 import {
   BookOpenText,
@@ -56,6 +55,14 @@ function formatDateRange(startDate: Date, endDate: Date) {
     ? formatDate(startDate)
     : `${formatDate(startDate)} – ${formatDate(endDate)}`;
 }
+
+const categoryTone: Record<AcademicEventCategoryValue, string> = {
+  ACADEMIC: "indigo",
+  EXAM: "rose",
+  HOLIDAY: "amber",
+  ACTIVITY: "violet",
+  DEADLINE: "sky",
+};
 
 function getMonthCells(month: string, events: EventRecord[], today: string) {
   const [year, monthNumber] = month.split("-").map(Number);
@@ -163,16 +170,22 @@ export default async function AcademicCalendarPage({ searchParams }: {
   const daysInMonth = new Date(Date.UTC(yearNumber, monthNumber, 0)).getUTCDate();
   const agendaDayCoverage = daysInMonth ? Math.round(agendaDays / daysInMonth * 100) : 0;
   const agendaCategoryCount = new Set(events.map((event) => event.category)).size;
+  const upcomingEvents = events.slice(0, 3);
+  const yearProgress = selectedYear
+    ? Math.min(100, Math.max(0, Math.round(
+        (new Date(`${currentDay}T00:00:00.000Z`).getTime() - selectedYear.startDate.getTime())
+        / (selectedYear.endDate.getTime() - selectedYear.startDate.getTime()) * 100,
+      )))
+    : 0;
   const weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
   return (
     <div className="space-y-5">
-      <section className="mosque-panel relative isolate overflow-hidden rounded-3xl p-6 pb-16 text-white sm:p-9 sm:pb-20">
-        <MosqueHeaderScene />
-        <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-teal-200">
+      <section className="hero calendar-hero">
+        <p className="row g8 eyebrow" style={{ color: "#a9e4dc" }}>
           <CalendarDays className="size-4" aria-hidden />{APP_CONFIG.name} · kalender pesantren
         </p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Kalender Akademik</h1>
-        <p className="mt-3 flex items-center gap-2 text-sm text-slate-100">
+        <h1 className="serif" style={{ fontSize: "40px", maxWidth: "760px", marginTop: "12px" }}>Kalender Akademik</h1>
+        <p className="row g8" style={{ marginTop: "18px", color: "#d7efe9" }}>
           <Sparkles className="size-4" aria-hidden />
           {selectedYear ? `${selectedYear.name} · ${monthLabel}` : "Agenda dan panduan kegiatan pesantren"}
         </p>
@@ -244,7 +257,8 @@ export default async function AcademicCalendarPage({ searchParams }: {
         </section>
       ) : (
         <>
-          <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="calendar-layout">
+          <section className="calendar-card overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <SectionHeading
               icon={CalendarDays}
               tone="teal"
@@ -256,20 +270,51 @@ export default async function AcademicCalendarPage({ searchParams }: {
             <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-[11px] font-bold text-muted-foreground sm:text-xs">
               {weekdays.map((day) => <span key={day} className="py-2">{day}</span>)}
             </div>
-            <div className="grid grid-cols-7">
+            <div className="grid grid-cols-7 calendar-grid">
               {cells.map((cell, index) => cell ? (
                 <div key={cell.value} aria-label={`${cell.day} ${monthLabel}${cell.activeEvents.length ? `, ${cell.activeEvents.length} agenda` : ""}`}
                   className={`min-h-[58px] border-b border-r border-border p-1.5 sm:min-h-20 sm:p-2 ${cell.isToday ? "bg-teal-50/70 dark:bg-teal-950/20" : ""}`}>
                   <span className={`flex size-6 items-center justify-center rounded-full text-xs tabular-nums ${cell.isToday ? "bg-primary font-bold text-primary-foreground" : "text-foreground"}`}>{cell.day}</span>
                   {cell.activeEvents.length > 0 && (
-                    <span className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-teal-800 dark:text-teal-200">
-                      <span className="size-1.5 rounded-full bg-teal-600" aria-hidden />{cell.activeEvents.length} agenda
-                    </span>
+                    <div className="mt-1 flex flex-col gap-1">
+                      <span className={`ev tone-${categoryTone[cell.activeEvents[0].category]}`}>{cell.activeEvents[0].title}</span>
+                      {cell.activeEvents.length > 1 && <span className="text-[10px] font-semibold muted">+{cell.activeEvents.length - 1} agenda</span>}
+                    </div>
                   )}
                 </div>
               ) : <div key={`empty-${index}`} aria-hidden className="min-h-[58px] border-b border-r border-border bg-muted/10 sm:min-h-20" />)}
             </div>
           </section>
+          <aside className="col g16">
+            <div className="card p20 col g12">
+              <h3 className="w8 t16">Agenda terdekat</h3>
+              {upcomingEvents.length > 0 ? upcomingEvents.map((event) => (
+                <div key={event.id} className={`row g12 panel tone-${categoryTone[event.category]} calendar-agenda-item`}>
+                  <span className="ibox sm"><CalendarDays className="size-4" aria-hidden /></span>
+                  <div className="grow">
+                    <p className="w7 t13">{event.title}</p>
+                    <p className="t12 muted">{formatDateRange(event.startDate, event.endDate)} · {academicEventCategoryLabel[event.category]}</p>
+                  </div>
+                </div>
+              )) : <p className="t13 muted">Belum ada agenda pada bulan ini.</p>}
+            </div>
+            <div className="card p20 col g12">
+              <h3 className="w8 t16">Legenda</h3>
+              <div className="row g8 wrap">
+                {academicEventCategoryLabel && Object.entries(academicEventCategoryLabel).map(([category, label]) => (
+                  <span key={category} className={`badge tone-${categoryTone[category as AcademicEventCategoryValue]}`}>{label}</span>
+                ))}
+              </div>
+            </div>
+            {selectedYear && (
+              <div className="card p20 col g12">
+                <div className="row between"><h3 className="w8 t16">{selectedYear.name}</h3><span className="badge tone-teal">Aktif</span></div>
+                <div className="bar lg"><i style={{ width: `${yearProgress}%` }} /></div>
+                <p className="t12 muted">{yearProgress}% tahun ajaran berjalan</p>
+              </div>
+            )}
+          </aside>
+          </div>
 
           <section className="space-y-3">
             <SectionHeading

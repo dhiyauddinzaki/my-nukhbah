@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HayaaPageHeader } from "@/components/hayaa/layout/HayaaPageHeader";
 import { FloatingSummary } from "@/components/ui/floating-summary";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { APP_CONFIG } from "@/config/constants";
@@ -392,21 +393,12 @@ export default async function PortfolioPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-slate-800 p-6 pb-16 text-white shadow-lg sm:p-8 sm:pb-20">
-        <div className="pointer-events-none absolute -right-10 -top-20 size-64 rounded-full border-[28px] border-white/5" aria-hidden />
-        <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.17em] text-teal-100">{APP_CONFIG.pesantrenName}</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Portfolio Bulanan</h1>
-            <p className="mt-2 max-w-xl text-sm text-white/75">Ringkasan perkembangan, ikhtiar belajar, dan keseharian santri.</p>
-          </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 shadow-sm backdrop-blur">
-            <p className="text-[11px] font-bold uppercase tracking-[.12em] text-teal-100">Periode laporan</p>
-            <p className="mt-1 text-xl font-bold">{period ? monthLabel : "Belum aktif"}</p>
-            <p className="mt-0.5 text-xs text-white/75">{period?.academicYear.name ?? "Pilih periode aktif"}</p>
-          </div>
-        </div>
-      </header>
+      <HayaaPageHeader
+        eyebrow={APP_CONFIG.pesantrenName}
+        title="Portfolio Bulanan"
+        description="Ringkasan perkembangan, ikhtiar belajar, dan keseharian santri."
+        period={period ? `${period.academicYear.name} · ${monthLabel}` : "Belum ada periode aktif"}
+      />
 
       {selectedStudent && (
         <FloatingSummary
@@ -486,7 +478,7 @@ export default async function PortfolioPage({ searchParams }: {
       </section>
 
       {selectedStudent && (
-        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <section className="portfolio-profile-card overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <header className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-teal-800 via-teal-700 to-slate-800 p-5 text-white sm:p-6">
             <div className="flex min-w-0 items-center gap-4">
               {portraitUrl ? (
